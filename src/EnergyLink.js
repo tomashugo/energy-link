@@ -149,7 +149,6 @@ class EnergyLink {
 						scopeContact[number] = { ...scopeContact[number], region: contactRegion };
 						scopeContact[number].next = 'leader';
 
-
 						if (mapLeaderElectrician[contactRegion]) {
 							var replyMsg = "Você quer vincular este número a qual Líder da regional *" + contactRegion + "*?\n";
 
@@ -325,7 +324,7 @@ class EnergyLink {
 		var mimetype = message.mimetype;
 
 		if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
-			var url = 'http://localhost:' + this.mediaPort + '/media';
+			var url = 'http://localhost:' + mediaPort + '/media';
 
 			axios.post(url, { filename, mediaData, mimetype }, {
 				'maxBodyLength': Infinity,
