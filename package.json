@@ -1,0 +1,25 @@
+{
+  "name": "energy-link",
+  "version": "1.0.0",
+  "description": "Chat bot para utilização das equipes Comerciais da Light",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomashugo/energy-link.git"
+  },
+  "author": "Tomás Hugo Almeida",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/tomashugo/energy-link/issues"
+  },
+  "homepage": "https://github.com/tomashugo/energy-link#readme",
+  "dependencies": {
+    "@open-wa/wa-automate": "^3.0.6",
+    "axios": "^0.21.0",
+    "node-schedule": "^1.3.2",
+    "object-sizeof": "^1.6.1"
+  }
+}
