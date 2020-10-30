@@ -249,6 +249,26 @@ class EnergyLink {
 						this.getSap(client, number, url, inst);
 
 						break;
+					case body.toUpperCase().startsWith('@NUM '):
+						var numberToAdd = getArg(body);
+						console.log(numberToAdd);
+
+						var command = body.toLowerCase();
+						command = command.split('@')[1];
+						command = command.split(" ")[0];
+
+						log(region, leader, prettyNumber, command, numberToAdd);
+
+						console.log(command, numberToAdd);
+
+						scopeContact[number] = { number: numberToAdd, next: 'region' };
+
+						var replyMsg = "Você quer vincular este número a qual regional?\n";
+						var regions = Object.keys(mapLeaderElectrician);
+						replyMsg += stringifyArray(regions);
+						client.sendText(number, replyMsg);
+
+						break;
 					case body.startsWith('@'):
 						var replyMsg = COMANDO_NAO_ENCONTRADO;
 						client.sendText(number, replyMsg);
