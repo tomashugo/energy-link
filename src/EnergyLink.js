@@ -1,9 +1,10 @@
 const axios = require('axios').default;
 const fs = require('fs');
 const mime = require('mime');
-const { getArg, log, stringifyArray, makeid } = require('./helpers');
+const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt } = require('./helpers');
 var schedule = require('node-schedule');
-var sizeof = require('object-sizeof')
+var sizeof = require('object-sizeof');
+const mongoose = require('mongoose');
 
 const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 const COMANDO_NAO_ENCONTRADO = "Comando não encontrado! Digite @ajuda para conhecer os comandos existentes";
@@ -27,6 +28,18 @@ var scopeContact = {
 
 const mapLeaderElectrician = {
 };
+
+
+mongoose.connect('mongodb://localhost:27017/test', {useNewUrlParser: true, useUnifiedTopology: true});
+var Schema = mongoose.Schema;
+
+var scopeDatabaseModel = new Schema({
+    Instance: String,
+    scopeInst: Buffer,
+    scopeContact: Buffer
+});
+
+const ScopeDatabaseModel = mongoose.model('ScopeDatabaseModel', scopeDatabaseModel);
 
 //var searchPort = 7788;
 var mediaPort = 7799;
@@ -58,6 +71,34 @@ async function getMapLeaderElectrician() {
 	});
 }
 
+async function getActualScope (instance) {
+	ScopeDatabaseModel.find({Instance: instance}).exec().then(responses => {
+		if (responses.length) {
+			responses.forEach(r => {
+				scopeInst = unBufferIt(r.scopeInst);
+				scopeContact = unBufferIt(r.scopeContact);
+			});
+		}
+	});
+}
+
+async function setActualScope (instance, scopeInst, scopeContact) {
+	ScopeDatabaseModel.find({Instance: instance}).exec().then(responses => {
+		if (responses.length) {			
+			responses.forEach(r => {
+				r.scopeInst = bufferIt(scopeInst);
+				r.scopeContact = bufferIt(scopeContact);
+				r.save();
+			});
+		}
+		else {
+			const obj = {Instance: instance, scopeInst: bufferIt(scopeInst), scopeContact: bufferIt(scopeContact)};
+			const model = new ScopeDatabaseModel(obj);
+			model.save().then(() => console.log('criado em',new Date()));
+		}
+	});
+}
+
 getMapLeaderElectrician();
 
 schedule.scheduleJob('*/5 * * * *', function () {
@@ -67,7 +108,9 @@ schedule.scheduleJob('*/5 * * * *', function () {
 class EnergyLink {
 
     static setInstance (arg) {
-        this.instance = arg;
+		this.instance = arg;
+		
+		getActualScope (this.instance);
     }
 
     static setSearchPort (arg) {
@@ -90,7 +133,7 @@ class EnergyLink {
 		return { leader, region };
 	}
 
-	static handler(client, data, wa) {//
+	static handler(client, data, wa) {
 		const prettyNumber = data.from.split('@')[0];
 		console.log(this.instance, prettyNumber);
 
@@ -107,6 +150,7 @@ class EnergyLink {
 				console.log(this.instance,contactNumber[0]);
 
 				scopeContact[number] = { number: contactNumber[0], next: 'region' };
+				setActualScope(this.instance, scopeInst, scopeContact);
 
 				var replyMsg = VINCULO_NUMERO_REGIONAL;
 				var regions = Object.keys(mapLeaderElectrician);
@@ -149,6 +193,8 @@ class EnergyLink {
 						scopeContact[number] = { ...scopeContact[number], region: contactRegion };
 						scopeContact[number].next = 'leader';
 
+						setActualScope(this.instance, scopeInst, scopeContact);
+
 						if (mapLeaderElectrician[contactRegion]) {
 							var replyMsg = "Você quer vincular este número a qual Líder da regional *" + contactRegion + "*?\n";
 
@@ -181,7 +227,7 @@ class EnergyLink {
 					}
 
 					if (consistent) {
-						scopeContact[number] = { leader: contactLeader, ...scopeContact[number] };
+						scopeContact[number] = { leader: contactLeader, ...scopeContact[number] };						
 
 						var url = 'http://localhost:7790/';
 
@@ -207,6 +253,7 @@ class EnergyLink {
 						);
 
 						scopeContact[number] = false;
+						setActualScope(this.instance, scopeInst, scopeContact);
 					}
 				}
 			}
@@ -222,6 +269,9 @@ class EnergyLink {
 						if (region != 'Indica' && region != 'Elcca') {
 							var ns = getArg(body);
 							scopeInst[number] = ns;
+
+							setActualScope(this.instance, scopeInst, scopeContact);
+
 							var replyMsg = SALVAR_ARQUIVOS_NS + ns;
 							client.sendText(number, replyMsg);
 
@@ -262,6 +312,7 @@ class EnergyLink {
 						console.log(command, numberToAdd);
 
 						scopeContact[number] = { number: numberToAdd, next: 'region' };
+						setActualScope(this.instance, scopeInst, scopeContact);
 
 						var replyMsg = "Você quer vincular este número a qual regional?\n";
 						var regions = Object.keys(mapLeaderElectrician);
