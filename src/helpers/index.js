@@ -33,10 +33,19 @@ function log(region, leader, number, command, argument) {
     });
 }
 
+function bufferIt (object) {
+    return Buffer.from(JSON.stringify(object));
+}
+
+function unBufferIt (buffer) {
+    return JSON.parse(buffer);
+}
 
 module.exports = {
     getArg,
     stringifyArray,
     log,
-    makeid
+    makeid,
+    bufferIt,
+    unBufferIt
 };
