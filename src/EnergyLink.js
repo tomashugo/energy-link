@@ -408,10 +408,10 @@ class EnergyLink {
 					var obj = response;
 	
 					if (obj.code === 200) {
-						client.reply(message.from, obj.msg, message.id);
-						preCompute.kill('SIGKILL');
-						compute.kill('SIGKILL');
+						client.reply(message.from, obj.msg, message.id);												
 					}
+					preCompute.kill('SIGKILL');
+					compute.kill('SIGKILL');
 				});
 	
 			}
