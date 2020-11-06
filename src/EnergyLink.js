@@ -393,14 +393,15 @@ class EnergyLink {
 	}
 
 	static async saveImage(client, message, filename, wa) {
-		const preCompute = cp.fork('/home/tomas/newdev/src/helpers/decryptMedia.js');
+		var directory = process.cwd();
+		const preCompute = cp.fork(directory + '/src/helpers/decryptMedia.js');
 		var mimetype = message.mimetype;
 
 		preCompute.send(message);
 
 		preCompute.on('message', (mediaData) => {
 			if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
-				const compute = cp.fork("/home/tomas/newdev/src/helpers/saveImage.js");
+				const compute = cp.fork(directory + '/src/helpers/saveImage.js');
 	
 				compute.send({filename, mediaData, mimetype});
 	
@@ -409,8 +410,7 @@ class EnergyLink {
 	
 					if (obj.code === 200) {
 						client.reply(message.from, obj.msg, message.id);												
-					}
-					preCompute.kill('SIGKILL');
+					}					
 					compute.kill('SIGKILL');
 				});
 	
@@ -419,7 +419,8 @@ class EnergyLink {
 				var replyMsg = TAMANHO_MAXIMO;
 				client.reply(message.from, replyMsg, message.id);
 			}
-		})
+			preCompute.kill('SIGKILL');
+		});
 
 		return true;
 	}
