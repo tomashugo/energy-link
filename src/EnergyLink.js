@@ -5,6 +5,7 @@ const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt } = require('.
 var schedule = require('node-schedule');
 var sizeof = require('object-sizeof');
 const mongoose = require('mongoose');
+const cp = require('child_process');
 
 const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 const COMANDO_NAO_ENCONTRADO = "Comando não encontrado! Digite @ajuda para conhecer os comandos existentes";
@@ -159,6 +160,8 @@ class EnergyLink {
 			}
 			else if (data.lat && data.lng) {
 				console.log(this.instance, data.lat, data.lng);
+
+				//console.log(this.instance, data);
 
 				var url = 'http://localhost:' + this.searchPort + '/loc';
 				this.getNear(client, number, url, data.lat, data.lng);
@@ -390,28 +393,33 @@ class EnergyLink {
 	}
 
 	static async saveImage(client, message, filename, wa) {
-		const mediaData = await wa.decryptMedia(message);
-		
+		const preCompute = cp.fork('/home/tomas/newdev/src/helpers/decryptMedia.js');
 		var mimetype = message.mimetype;
 
-		if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
-			var url = 'http://localhost:' + mediaPort + '/media';
+		preCompute.send(message);
 
-			axios.post(url, { filename, mediaData, mimetype }, {
-				'maxBodyLength': Infinity,
-				'maxContentLength': Infinity,
-			}).then(response => {
-				var obj = response.data;
-
-				if (obj.code === 200) {
-					client.reply(message.from, obj.msg, message.id);
-				}
-			});
-		}
-		else {
-			var replyMsg = TAMANHO_MAXIMO;
-			client.reply(message.from, replyMsg, message.id);
-		}
+		preCompute.on('message', (mediaData) => {
+			if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
+				const compute = cp.fork("/home/tomas/newdev/src/helpers/saveImage.js");
+	
+				compute.send({filename, mediaData, mimetype});
+	
+				compute.on('message', (response) => {
+					var obj = response;
+	
+					if (obj.code === 200) {
+						client.reply(message.from, obj.msg, message.id);
+						preCompute.kill('SIGKILL');
+						compute.kill('SIGKILL');
+					}
+				});
+	
+			}
+			else {
+				var replyMsg = TAMANHO_MAXIMO;
+				client.reply(message.from, replyMsg, message.id);
+			}
+		})
 
 		return true;
 	}
