@@ -394,31 +394,26 @@ class EnergyLink {
 
 	static async saveImage(client, message, filename, wa) {
 		var directory = process.cwd();
-		const preCompute = cp.fork(directory + '/src/helpers/decryptMedia.js');
 		var mimetype = message.mimetype;
+		
+		const preCompute = cp.fork(directory + '/src/helpers/decryptMedia.js');
 
 		preCompute.send(message);
 
 		preCompute.on('message', (mediaData) => {
-			if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
-				const compute = cp.fork(directory + '/src/helpers/saveImage.js');
+			const compute = cp.fork(directory + '/src/helpers/saveImage.js');
 	
-				compute.send({filename, mediaData, mimetype});
+			compute.send({filename, mediaData, mimetype});
 	
-				compute.on('message', (response) => {
-					var obj = response;
+			compute.on('message', (response) => {
+				var obj = response;
 	
-					if (obj.code === 200) {
-						client.reply(message.from, obj.msg, message.id);												
-					}					
-					compute.kill('SIGKILL');
-				});
-	
-			}
-			else {
-				var replyMsg = TAMANHO_MAXIMO;
-				client.reply(message.from, replyMsg, message.id);
-			}
+				if (obj.code === 200) {
+					client.reply(message.from, obj.msg, message.id);												
+				}					
+				compute.kill('SIGKILL');
+			});
+
 			preCompute.kill('SIGKILL');
 		});
 
