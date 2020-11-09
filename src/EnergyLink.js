@@ -7,6 +7,7 @@ var sizeof = require('object-sizeof');
 const mongoose = require('mongoose');
 const cp = require('child_process');
 
+
 const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 const COMANDO_NAO_ENCONTRADO = "Comando não encontrado! Digite @ajuda para conhecer os comandos existentes";
 const SISTEMA_OPERANDO = "@pong - sistema operando!";
@@ -15,9 +16,9 @@ const NUMERO_ADICIONADO = "Número adicionado ao banco de dados.";
 const VINCULO_NUMERO_REGIONAL = "Você quer vincular este número a qual regional?\n";
 const TEMPO_DE_RESPOSTA_EXCEDIDO = "Tempo de resposta excedido, aguarde uns minutos e tente novamente.";
 const NUMERO_JA_CADASTRADO = "Número já estava cadastrado no banco de dados.";
-const TAMANHO_MAXIMO = "Favor enviar fotos de no máximo 1MB";
 const INST_NAO_ATENDE_CRITERIO = "Nenhuma instalação atende ao critério de busca";
 const BUSCANDO_100KWH_50M = "*Buscando instalações faturando até 100kWh em um raio de 50 metros próximos a você.*";
+const CONSUMO_ESTIMADO = "\n\n*_ATENÇÃO_! Esta instalação faturou por estimativa no último mês*";
 
 var scopeInst = {
 
@@ -338,9 +339,11 @@ class EnergyLink {
 		var keys = Object.keys(obj);
 		var size = keys.length;
 
-		client.sendText(number, "*Instalação:* " + obj["Instalacao"] + "\n*Parceiro de Negócio:* " + obj["ParceiroNegocio"] + "\n*Medidor:* " + obj["Medidor"] + "\n*Classe:* " + obj["Classe"] + "\n*Unidade de Leitura:* " + obj["UnidadeLeitura"] + "\n*Endereço:* " + obj["Endereco"] + ", " + obj["Bairro"] + ", " + obj["Municipio"]
-			+ "\n*Status:* " + obj["StatusInstalacao"] + "\n*Estoque Cortados:* " + obj["EstoqueCortados"] + "\n*Notas Em Aberto?* " + obj["NotasEmAberto"] + "\n*" + keys[size - 3] + ":* " + obj[keys[size - 3]] + " kWh\n*" + keys[size - 2] + ":* " + obj[keys[size - 2]] +
-			" kWh\n*" + keys[size - 1] + ":* " + obj[keys[size - 1]] + " kWh");
+		var estimado = obj["Estimado"] ? CONSUMO_ESTIMADO : "";
+
+		client.sendText(number, "*Instalação:* " + obj["Instalacao"] + "\n*Parceiro de Negócio:* " + obj["ParceiroNegocio"] + "\n*Medidor:* " + obj["Medidor"] + "\n*Unidade de Leitura:* " + obj["UnidadeLeitura"] + "\n*Classe:* " + obj["Classe"] + "\n*Endereço:* " + obj["Endereco"] + ", " + obj["Bairro"] + ", " + obj["Municipio"]
+			+ "\n*Status:* " + obj["StatusInstalacao"] + "\n*Estoque Cortados:* " + obj["EstoqueCortados"] + "\n*Notas Em Aberto?* " + obj["NotasEmAberto"] + "\n*" + keys[13] + ":* " + obj[keys[13]] + " kWh\n*" + keys[14] + ":* " + obj[keys[14]] +
+			" kWh\n*" + keys[15] + ":* " + obj[keys[15]] + " kWh" + estimado);
 
 		if (coord) {
 			const geoLocalizacao = coord.replace(/,/g, '.').replace(/[0-9](-)/g, ',-');
@@ -400,25 +403,19 @@ class EnergyLink {
 		preCompute.send(message);
 
 		preCompute.on('message', (mediaData) => {
-			if (!(mimetype.substr(0,5) == 'image' && sizeof(mediaData) > 1024*1024)) {
-				const compute = cp.fork(directory + '/src/helpers/saveImage.js');
+			const compute = cp.fork(directory + '/src/helpers/saveImage.js');
 	
-				compute.send({filename, mediaData, mimetype});
+			compute.send({filename, mediaData, mimetype});
 	
-				compute.on('message', (response) => {
-					var obj = response;
+			compute.on('message', (response) => {
+				var obj = response;
 	
-					if (obj.code === 200) {
-						client.reply(message.from, obj.msg, message.id);												
-					}					
-					compute.kill('SIGKILL');
-				});
+				if (obj.code === 200) {
+					client.reply(message.from, obj.msg, message.id);												
+				}					
+				compute.kill('SIGKILL');
+			});
 	
-			}
-			else {
-				var replyMsg = TAMANHO_MAXIMO;
-				client.reply(message.from, replyMsg, message.id);
-			}
 			preCompute.kill('SIGKILL');
 		});
 
