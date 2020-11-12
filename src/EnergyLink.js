@@ -324,6 +324,22 @@ class EnergyLink {
 						client.sendText(number, replyMsg);
 
 						break;
+					case body.toUpperCase().startsWith('@VIZ '):
+						var med = getArg(body); 
+						console.log(med);
+	 
+						var command = body.toLowerCase();
+						command = command.split('@')[1];
+						command = command.split(" ")[0];
+	
+						log(region, leader, prettyNumber, command, med);
+	
+						console.log(command, med);
+						
+						var url = 'http://localhost:' + this.searchPort + '/viz';
+						
+						this.getViz(client, number, url, med);
+					break;
 					case body.startsWith('@'):
 						var replyMsg = COMANDO_NAO_ENCONTRADO;
 						client.sendText(number, replyMsg);
@@ -342,8 +358,8 @@ class EnergyLink {
 		var estimado = obj["Estimado"] ? CONSUMO_ESTIMADO : "";
 
 		client.sendText(number, "*Instalação:* " + obj["Instalacao"] + "\n*Parceiro de Negócio:* " + obj["ParceiroNegocio"] + "\n*Medidor:* " + obj["Medidor"] + "\n*Unidade de Leitura:* " + obj["UnidadeLeitura"] + "\n*Classe:* " + obj["Classe"] + "\n*Endereço:* " + obj["Endereco"] + ", " + obj["Bairro"] + ", " + obj["Municipio"]
-			+ "\n*Status:* " + obj["StatusInstalacao"] + "\n*Estoque Cortados:* " + obj["EstoqueCortados"] + "\n*Notas Em Aberto?* " + obj["NotasEmAberto"] + "\n*" + keys[13] + ":* " + obj[keys[13]] + " kWh\n*" + keys[14] + ":* " + obj[keys[14]] +
-			" kWh\n*" + keys[15] + ":* " + obj[keys[15]] + " kWh" + estimado);
+			+ "\n*Status:* " + obj["StatusInstalacao"] + "\n*Estoque Cortados:* " + obj["EstoqueCortados"] + "\n*Notas Em Aberto?* " + obj["NotasEmAberto"] + "\n*" + keys[12] + ":* " + obj[keys[12]] + " kWh\n*" + keys[13] + ":* " + obj[keys[13]] +
+			" kWh\n*" + keys[14] + ":* " + obj[keys[14]] + " kWh" + estimado);
 
 		if (coord) {
 			const geoLocalizacao = coord.replace(/,/g, '.').replace(/[0-9](-)/g, ',-');
@@ -387,6 +403,25 @@ class EnergyLink {
 
 			if (Object.keys(obj).length != 0) {
 				this.sendInstInfo(client, number, obj, obj['Geolocalizacao']);
+			}
+			else {
+				var replyMsg = CLIENTE_NAO_ENCONTRADO;
+				client.sendText(number, replyMsg);
+			}
+		});
+	}
+
+	static async getViz(client, number, url, med) {
+		axios.post(url, { q: med }).then(response => {
+			var obj = response.data;
+
+			var replyMsg = "*Buscando os medidores vizinhos anteriores e posteriores ao medidor informado:*\n";
+
+			if (Object.keys(obj).length != 0) {
+				replyMsg += "\nMedidores Anteriores: " + obj.anteriores.join(", ");
+				replyMsg += "\nMedidores Posteriores: " + obj.posteriores.join(", ");
+
+				client.sendText(number, replyMsg);
 			}
 			else {
 				var replyMsg = CLIENTE_NAO_ENCONTRADO;
