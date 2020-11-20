@@ -1,4 +1,3 @@
-// import { create, Client } from '@open-wa/wa-automate';
 const wa = require('@open-wa/wa-automate');
 const EnergyLink = require('./src/EnergyLink');
 var mongoose = require('mongoose');
@@ -27,14 +26,14 @@ function start(client) {
   const AutoRefreshDatabaseModel = mongoose.model('AutoRefreshDatabase', autoRefreshDatabase);
 
   const model = new AutoRefreshDatabaseModel(obj);
-  model.save().then(() => console.log('criado em',new Date()));
+  model.save().then(() => console.log('criado em', new Date()));
 
   console.log(require.main.filename,process.pid);
 
-  EnergyLink.setInstance(arguments[2]);
-  EnergyLink.setSearchPort(arguments[3]);
+  const energyLink = new EnergyLink(obj.Instance, obj.Port);
 
   client.onMessage(async message => {
-    EnergyLink.handler(client,message,wa);
+    console.log("entrou aqui");
+    energyLink.handler(client,message,wa);
   });
 }

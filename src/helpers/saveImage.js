@@ -18,5 +18,4 @@ process.on('message', (body) => {
     
         process.send({code: 200, msg});
     });
-    
-})
+});
