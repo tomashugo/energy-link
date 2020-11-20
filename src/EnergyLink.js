@@ -11,6 +11,7 @@ const Cliente = require('./models/Cliente');
 const ContainerDeComandos = require('./containers/ContainerDeComandos')
 const Comando = require('./models/Comando');
 const ClienteService = require('./services/ClienteService');
+const Escopo = require('./services/Escopo');
 
 const COMANDO_NAO_ENCONTRADO = "Comando não encontrado! Digite @ajuda para conhecer os comandos existentes";
 const SISTEMA_OPERANDO = "@pong - sistema operando!";
@@ -114,6 +115,12 @@ class EnergyLink {
 	constructor (instance, searchPort) {
 
 		const clienteService = new ClienteService(searchPort);
+		//this.escopo = new Escopo(instance,7790);
+		//this.escopo.getMapLeaderElectrician();
+
+		// schedule.scheduleJob('*/5 * * * *', function () {
+		// 	this.escopo.getMapLeaderElectrician();
+		// }.bind(this));
 
 		const ajuda = new Comando(
 			'@ajuda',
@@ -148,17 +155,17 @@ class EnergyLink {
 
 				clienteService.getClienteMed(med)
 					.then(retornoDaApi)
-					.then(cb=>cb(client,number));	
+					.then(retorno=>retorno(client,number));	
 			} ,1
 		);
 
 		this.container = new ContainerDeComandos();
 		this.container.adicionarComando([ajuda, ping, inst, med]);
 
-
 		this.instance = instance;
 		this.searchPort = searchPort;
 		getActualScope (this.instance);
+		//this.escopo.getActualScope();
 	}
 
 	getLeader(number) {
@@ -166,6 +173,7 @@ class EnergyLink {
 		var region = null;
 
 		for (var [key, value] of Object.entries(mapLeaderElectrician)) {
+		//for (var [key, value] of Object.entries(this.escopo.mapLeaderElectrician)) {
 			for (var [subKey, subValue] of Object.entries(value)) {
 				if (subValue.includes(number)) {
 					leader = subKey;
@@ -195,6 +203,8 @@ class EnergyLink {
 
 				scopeContact[number] = { number: contactNumber[0], next: 'region' };
 				setActualScope(this.instance, scopeInst, scopeContact);
+				//this.escopo.scopeContact[number] = { number: contactNumber[0], next: 'region' };
+				//this.escopo.setActualScope();
 
 				var replyMsg = VINCULO_NUMERO_REGIONAL;
 				var regions = Object.keys(mapLeaderElectrician);
@@ -236,13 +246,19 @@ class EnergyLink {
 					if (consistent) {
 						scopeContact[number] = { ...scopeContact[number], region: contactRegion };
 						scopeContact[number].next = 'leader';
-
+						// this.escopo.scopeContact[number] = { ...this.escopo.scopeContact[number], region: contactRegion };
+						// this.escopo.scopeContact[number].next = 'leader';
+						
+						
 						setActualScope(this.instance, scopeInst, scopeContact);
+						// this.escopo.setActualScope();
 
 						if (mapLeaderElectrician[contactRegion]) {
+						// if (this.escopo.mapLeaderElectrician[contactRegion]) {
 							var replyMsg = "Você quer vincular este número a qual Líder da regional *" + contactRegion + "*?\n";
 
 							const leaders = Object.keys(mapLeaderElectrician[contactRegion]);
+							// const leaders = Object.keys(this.escopo.mapLeaderElectrician[contactRegion]);
 
 							replyMsg += stringifyArray(leaders);
 						}
@@ -255,6 +271,9 @@ class EnergyLink {
 				}
 				else if (scopeContact[number].next === 'leader') {
 					const leaders = mapLeaderElectrician[scopeContact[number].region] ? Object.keys(mapLeaderElectrician[scopeContact[number].region]) : [];
+				// else if (this.escopo.scopeContact[number].next === 'leader') {
+					// const leaders = this.escopo.mapLeaderElectrician[this.escopo.scopeContact[number].region] ? 
+					// 								Object.keys(this.escopo.mapLeaderElectrician[this.escopo.scopeContact[number].region]) : [];
 
 					console.log(this.instance, leaders);
 					const leaderNumber = +body;
@@ -272,11 +291,14 @@ class EnergyLink {
 
 					if (consistent) {
 						scopeContact[number] = { leader: contactLeader, ...scopeContact[number] };						
+						// this.escopo.scopeContact[number] = { leader: contactLeader, ...this.escopo.scopeContact[number] };						
 
 						var url = 'http://localhost:7790/';
 
 						const contactRegion = scopeContact[number]['region'];
 						const contactNumber = scopeContact[number]['number'];
+						// const contactRegion = this.escopo.scopeContact[number]['region'];
+						// const contactNumber = this.escopo.scopeContact[number]['number'];
 
 						console.log(this.instance, contactRegion, contactLeader, contactNumber);
 
@@ -286,6 +308,7 @@ class EnergyLink {
 							if (obj.code === 200) {
 								client.sendText(number, NUMERO_ADICIONADO);
 								getMapLeaderElectrician();
+								// this.escopo.getMapLeaderElectrician();
 							}
 							if (obj.code === 400) {
 								client.sendText(number, NUMERO_JA_CADASTRADO);
@@ -298,11 +321,12 @@ class EnergyLink {
 
 						scopeContact[number] = false;
 						setActualScope(this.instance, scopeInst, scopeContact);
+						// this.escopo.scopeContact[number] = false;
+						// this.escopo.setActualScope();
 					}
 				}
 			}
 			else {
-
 				this.container.loopDeComandos(data).forEach(
 					comando => {
 						comando.executar(client, number, data);
@@ -315,8 +339,10 @@ class EnergyLink {
 						if (region != 'Indica' && region != 'Elcca') {
 							var ns = getArg(body);
 							scopeInst[number] = ns;
+							// this.escopo.scopeInst[number] = ns;
 
 							setActualScope(this.instance, scopeInst, scopeContact);
+							// this.setActualScope();
 
 							var replyMsg = SALVAR_ARQUIVOS_NS + ns;
 							client.sendText(number, replyMsg);
@@ -339,9 +365,12 @@ class EnergyLink {
 
 						scopeContact[number] = { number: numberToAdd, next: 'region' };
 						setActualScope(this.instance, scopeInst, scopeContact);
+						// this.escopo.scopeContact[number] = { number: numberToAdd, next: 'region' };
+						// this.escopo.setActualScope();
 
 						var replyMsg = "Você quer vincular este número a qual regional?\n";
 						var regions = Object.keys(mapLeaderElectrician);
+						// var regions = Object.keys(this.escopo.mapLeaderElectrician);
 						replyMsg += stringifyArray(regions);
 						client.sendText(number, replyMsg);
 
@@ -465,6 +494,7 @@ class EnergyLink {
 			var leader = this.getLeader(number).leader;
 			var region = this.getLeader(number).region;
 			var actualScope = scopeInst[message.from] ? scopeInst[message.from] : "default";
+			// var actualScope = this.escopo.scopeInst[message.from] ? this.escopo.scopeInst[message.from] : "default";
 			// este valor deve vir de um arquivo de configuração
 			var directorySender = path.join('/home/tomas/rendoc/src/cdn/img/',region,leader,number,actualScope);
 
