@@ -1,7 +1,8 @@
 const axios = require('axios').default;
+const mongoose = require('mongoose');
+const { bufferIt, unBufferIt } = require('../helpers');
 
 class Escopo {
-
     constructor (instance, dbPort) {
         this.instance = instance;
         this.url = 'http://localhost:' + dbPort + '/';
@@ -9,6 +10,17 @@ class Escopo {
         this.scopeInst = {};        
         this.scopeContact = {};        
         this.mapLeaderElectrician = {};
+
+        mongoose.connect('mongodb://localhost:27017/test', {useNewUrlParser: true, useUnifiedTopology: true});
+        var Schema = mongoose.Schema;
+
+        var scopeDatabaseModel = new Schema({
+            Instance: String,
+            scopeInst: Buffer,
+            scopeContact: Buffer
+        });
+
+        this.ScopeDatabaseModel = mongoose.model('ScopeDatabaseModel', scopeDatabaseModel);
     }
 
     getMapLeaderElectrician() {    
@@ -36,7 +48,7 @@ class Escopo {
     }
     
     getActualScope () {
-        ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
+        this.ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
             if (responses.length) {
                 responses.forEach(r => {
                     this.scopeInst = unBufferIt(r.scopeInst);
@@ -47,7 +59,7 @@ class Escopo {
     }
     
     setActualScope () {
-        ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
+        this.ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
             if (responses.length) {			
                 responses.forEach(r => {
                     r.scopeInst = bufferIt(this.scopeInst);
@@ -57,7 +69,7 @@ class Escopo {
             }
             else {
                 const obj = {Instance: this.instance, scopeInst: bufferIt(this.scopeInst), scopeContact: bufferIt(this.scopeContact)};
-                const model = new ScopeDatabaseModel(obj);
+                const model = new this.ScopeDatabaseModel(obj);
                 model.save().then(() => console.log('criado em',new Date()));
             }
         });
