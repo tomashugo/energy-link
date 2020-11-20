@@ -1,14 +1,17 @@
 const axios = require('axios').default;
 const fs = require('fs');
 const mime = require('mime');
-const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt } = require('./helpers');
+const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt, retornoDaApi } = require('./helpers');
 var schedule = require('node-schedule');
 var sizeof = require('object-sizeof');
 const mongoose = require('mongoose');
 const cp = require('child_process');
+const path = require('path');
+const Cliente = require('./models/Cliente');
+const ContainerDeComandos = require('./containers/ContainerDeComandos')
+const Comando = require('./models/Comando');
+const ClienteService = require('./services/ClienteService');
 
-
-const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 const COMANDO_NAO_ENCONTRADO = "Comando não encontrado! Digite @ajuda para conhecer os comandos existentes";
 const SISTEMA_OPERANDO = "@pong - sistema operando!";
 const SALVAR_ARQUIVOS_NS = "A partir de agora irei salvar arquivos da nota de serviço ";
@@ -18,7 +21,7 @@ const TEMPO_DE_RESPOSTA_EXCEDIDO = "Tempo de resposta excedido, aguarde uns minu
 const NUMERO_JA_CADASTRADO = "Número já estava cadastrado no banco de dados.";
 const INST_NAO_ATENDE_CRITERIO = "Nenhuma instalação atende ao critério de busca";
 const BUSCANDO_100KWH_50M = "*Buscando instalações faturando até 100kWh em um raio de 50 metros próximos a você.*";
-const CONSUMO_ESTIMADO = "\n\n*_ATENÇÃO_! Esta instalação faturou por estimativa no último mês*";
+const BUSCANDO_VIZINHOS = "*Buscando os medidores vizinhos anteriores e posteriores ao medidor informado:*\n";
 
 var scopeInst = {
 
@@ -29,6 +32,7 @@ var scopeContact = {
 };
 
 const mapLeaderElectrician = {
+	
 };
 
 
@@ -43,8 +47,6 @@ var scopeDatabaseModel = new Schema({
 
 const ScopeDatabaseModel = mongoose.model('ScopeDatabaseModel', scopeDatabaseModel);
 
-//var searchPort = 7788;
-var mediaPort = 7799;
 var dbPort = 7790;
 
 async function getMapLeaderElectrician() {
@@ -107,19 +109,59 @@ schedule.scheduleJob('*/5 * * * *', function () {
 	getMapLeaderElectrician();
 });
 
+
 class EnergyLink {
+	constructor (instance, searchPort) {
 
-    static setInstance (arg) {
-		this.instance = arg;
+		const clienteService = new ClienteService(searchPort);
+
+		const ajuda = new Comando(
+			'@ajuda',
+			(client, number) => {
+				const msg = `ℹ *Comandos Disponíveis* ℹ\n` +
+							`*@ping* Testa se o sistema está funcionando.\n` +
+							`*@ns nota-de-serviço* Informa de qual Nota de Serviço são as fotos a serem enviadas em seguida.\n` +
+							`*@inst instalação* Envia as informações da instalação informada.\n` +
+							`*@med medidor* Envia as informações da instalação onde o medidor informado está instalado.\n`;
+				return client.sendText(number, msg);
+			},1);
+
+		const ping = new Comando(
+			'@ping',
+			(client, number) => {			
+				client.sendText(number, SISTEMA_OPERANDO);						
+			},1);
 		
+		const inst = new Comando(
+			'@inst', (client, number, data) => {
+				var inst = data.body.split(" ")[1];
+
+				clienteService.getClienteInst(inst)
+					.then(retornoDaApi)
+					.then(retorno=>retorno(client,number));	
+			} ,1
+		);
+
+		const med = new Comando(
+			'@med', (client, number, data) => {
+				var med = data.body.split(" ")[1];
+
+				clienteService.getClienteMed(med)
+					.then(retornoDaApi)
+					.then(cb=>cb(client,number));	
+			} ,1
+		);
+
+		this.container = new ContainerDeComandos();
+		this.container.adicionarComando([ajuda, ping, inst, med]);
+
+
+		this.instance = instance;
+		this.searchPort = searchPort;
 		getActualScope (this.instance);
-    }
+	}
 
-    static setSearchPort (arg) {
-        this.searchPort = arg;
-    }
-
-	static getLeader(number) {
+	getLeader(number) {
 		var leader = null;
 		var region = null;
 
@@ -135,7 +177,7 @@ class EnergyLink {
 		return { leader, region };
 	}
 
-	static handler(client, data, wa) {
+	handler(client, data) {
 		const prettyNumber = data.from.split('@')[0];
 		console.log(this.instance, prettyNumber);
 
@@ -162,8 +204,6 @@ class EnergyLink {
 			else if (data.lat && data.lng) {
 				console.log(this.instance, data.lat, data.lng);
 
-				//console.log(this.instance, data);
-
 				var url = 'http://localhost:' + this.searchPort + '/loc';
 				this.getNear(client, number, url, data.lat, data.lng);
 				log(region, leader, prettyNumber, 'location', '');
@@ -172,7 +212,7 @@ class EnergyLink {
 				console.log(this.instance, sizeof(data))
 
 				if (region != 'Indica') {
-					this.image(client, data, wa);
+					this.image(client, data);
 				}
 			}
 			else if (scopeContact[number]) {
@@ -262,13 +302,15 @@ class EnergyLink {
 				}
 			}
 			else {
-				switch (true) {
-					case body == '@ajuda':
-						this.help(client, number);
-						break;
-					case body == '@ping':
-						client.sendText(number, SISTEMA_OPERANDO);
-						break;
+
+				this.container.loopDeComandos(data).forEach(
+					comando => {
+						comando.executar(client, number, data);
+						body = '';
+					}
+				);
+
+				switch (true) {					
 					case body.toUpperCase().startsWith('@NS '):
 						if (region != 'Indica' && region != 'Elcca') {
 							var ns = getArg(body);
@@ -282,26 +324,6 @@ class EnergyLink {
 							log(region, leader, prettyNumber, 'ns', ns);
 							console.log(this.instance, "@ns", ns);
 						}
-						break;
-					case body.toUpperCase().startsWith('@INST ') || body.toUpperCase().startsWith('@MED '):
-						var inst = getArg(body);
-						console.log(this.instance, inst);
-
-						var command = body.toLowerCase();
-						command = command.split('@')[1];
-						command = command.split(" ")[0];
-
-						log(region, leader, prettyNumber, command, inst);
-
-						console.log(this.instance, command, inst);
-
-						if (body.toUpperCase().startsWith('@INST '))
-							var url = 'http://localhost:' + this.searchPort + '/inst';
-						if (body.toUpperCase().startsWith('@MED '))
-							var url = 'http://localhost:' + this.searchPort + '/med';
-
-						this.getSap(client, number, url, inst);
-
 						break;
 					case body.toUpperCase().startsWith('@NUM '):
 						var numberToAdd = getArg(body);
@@ -351,15 +373,9 @@ class EnergyLink {
 		}
 	}
 
-	static async sendInstInfo(client, number, obj, coord = false) {
-		var keys = Object.keys(obj);
-		var size = keys.length;
-
-		var estimado = obj["Estimado"] ? CONSUMO_ESTIMADO : "";
-
-		client.sendText(number, "*Instalação:* " + obj["Instalacao"] + "\n*Parceiro de Negócio:* " + obj["ParceiroNegocio"] + "\n*Medidor:* " + obj["Medidor"] + "\n*Unidade de Leitura:* " + obj["UnidadeLeitura"] + "\n*Classe:* " + obj["Classe"] + "\n*Endereço:* " + obj["Endereco"] + ", " + obj["Bairro"] + ", " + obj["Municipio"]
-			+ "\n*Status:* " + obj["StatusInstalacao"] + "\n*Estoque Cortados:* " + obj["EstoqueCortados"] + "\n*Notas Em Aberto?* " + obj["NotasEmAberto"] + "\n*" + keys[12] + ":* " + obj[keys[12]] + " kWh\n*" + keys[13] + ":* " + obj[keys[13]] +
-			" kWh\n*" + keys[14] + ":* " + obj[keys[14]] + " kWh" + estimado);
+	async sendInstInfo(client, number, obj, coord = false) {
+		const clienteSap = new Cliente(obj);
+		client.sendText(number,clienteSap.toString());
 
 		if (coord) {
 			const geoLocalizacao = coord.replace(/,/g, '.').replace(/[0-9](-)/g, ',-');
@@ -371,7 +387,7 @@ class EnergyLink {
 		}
 	}
 
-	static async getNear(client, number, url, lat, lng) {
+	async getNear(client, number, url, lat, lng) {
 		client.simulateTyping(number, true);
 		client.sendText(number, BUSCANDO_100KWH_50M);
 		axios.post(url, { lat, lng }, { timeout: 2000 }).then(response => {
@@ -397,25 +413,11 @@ class EnergyLink {
 		);
 	}
 
-	static async getSap(client, number, url, inst) {
-		axios.post(url, { q: inst }).then(response => {
-			var obj = response.data;
-
-			if (Object.keys(obj).length != 0) {
-				this.sendInstInfo(client, number, obj, obj['Geolocalizacao']);
-			}
-			else {
-				var replyMsg = CLIENTE_NAO_ENCONTRADO;
-				client.sendText(number, replyMsg);
-			}
-		});
-	}
-
-	static async getViz(client, number, url, med) {
+	async getViz(client, number, url, med) {
 		axios.post(url, { q: med }).then(response => {
 			var obj = response.data;
 
-			var replyMsg = "*Buscando os medidores vizinhos anteriores e posteriores ao medidor informado:*\n";
+			var replyMsg = BUSCANDO_VIZINHOS;
 
 			if (Object.keys(obj).length != 0) {
 				replyMsg += "\nMedidores Anteriores: " + obj.anteriores.join(", ");
@@ -430,15 +432,15 @@ class EnergyLink {
 		});
 	}
 
-	static async saveImage(client, message, filename, wa) {
-		var directory = process.cwd();
-		const preCompute = cp.fork(directory + '/src/helpers/decryptMedia.js');
+	async saveImage(client, message, filename) {
+		const helpersDirectory = path.join(__dirname,'helpers');
+		const preCompute = cp.fork(path.join(helpersDirectory,'decryptMedia.js'));
 		var mimetype = message.mimetype;
 
 		preCompute.send(message);
 
 		preCompute.on('message', (mediaData) => {
-			const compute = cp.fork(directory + '/src/helpers/saveImage.js');
+			const compute = cp.fork(path.join(helpersDirectory,'saveImage.js'));
 	
 			compute.send({filename, mediaData, mimetype});
 	
@@ -457,13 +459,14 @@ class EnergyLink {
 		return true;
 	}
 
-	static async image(client, message, wa) {
+	async image(client, message) {
 		if (message.mimetype) {
 			var number = message.chatId.split('@')[0];
 			var leader = this.getLeader(number).leader;
 			var region = this.getLeader(number).region;
 			var actualScope = scopeInst[message.from] ? scopeInst[message.from] : "default";
-			var directorySender = `/home/tomas/rendoc/src/cdn/img/${region}/${leader}/${number}/${actualScope}`;
+			// este valor deve vir de um arquivo de configuração
+			var directorySender = path.join('/home/tomas/rendoc/src/cdn/img/',region,leader,number,actualScope);
 
 			if (!fs.existsSync(directorySender)) {
 				try {
@@ -474,24 +477,15 @@ class EnergyLink {
 				}
 			}
 
-			const filename = `${directorySender}/${makeid(10)}.${mime.extension(
-				message.mimetype
-			)}`;
+			const filename = path.join(directorySender,`${makeid(10)}.${mime.extension(message.mimetype)}`);
 
-			this.saveImage(client, message, filename, wa);
+			this.saveImage(client, message, filename);
 		}
 
 		return true;
 	}
 
-	static async help(client, number) {
-		const msg = `ℹ *Comandos Disponíveis* ℹ
-*@ping* Testa se o sistema está funcionando.
-*@ns nota-de-serviço* Informa de qual Nota de Serviço são as fotos a serem enviadas em seguida.
-*@inst instalação* Envia as informações da instalação informada.
-*@med medidor* Envia as informações da instalação onde o medidor informado está instalado.`;
-		return await client.sendText(number, msg);
-	}
+	
 }
 
 module.exports = EnergyLink;

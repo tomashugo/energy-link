@@ -1,6 +1,27 @@
 fs = require('fs');
 
 const LOG_ARCHIVE = "/home/tomas/log/commands.txt";
+const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
+
+function retornoDaApi (obj) {
+	return function (client,number) { 
+		if (Object.keys(obj).length !== 0) {
+			client.sendText(number,obj.toString());
+
+			if (obj.geo) {
+				const geoLocalizacao = obj.geo.replace(/,/g, '.').replace(/[0-9](-)/g, ',-');
+
+				var lat = Number(geoLocalizacao.split(',')[0]);
+				var long = Number(geoLocalizacao.split(',')[1]);
+
+				client.sendLocation(number, lat, long, lat + "," + long);
+			}
+		}
+		else {
+			client.sendText(number, CLIENTE_NAO_ENCONTRADO);
+		}
+	}
+}
 
 function makeid(length) {
     var result = '';
@@ -47,5 +68,6 @@ module.exports = {
     log,
     makeid,
     bufferIt,
-    unBufferIt
+    unBufferIt,
+    retornoDaApi
 };
