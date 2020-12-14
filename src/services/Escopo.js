@@ -1,3 +1,5 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const axios = require('axios').default;
 const mongoose = require('mongoose');
 const { bufferIt, unBufferIt } = require('../helpers');

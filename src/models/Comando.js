@@ -1,12 +1,23 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 class Comando {
-    constructor (seletor, executar, passos) {
+    constructor (seletor, executar, passos, clienteService) {
         this.seletor = seletor;
         this.funcaoExecutar = executar;
         this.passos = passos;
+        this.clienteService = clienteService;
+    }
+
+    setLogObject (logObject) { 
+        this.logObject = logObject;
     }
 
     executar() {
-        this.funcaoExecutar(...arguments);
+        const command = this.seletor.substring(1);
+        const argument = arguments[2].body.split(" ")[1];
+        
+        this.logObject.save(command, argument);
+        this.funcaoExecutar(...arguments, this.clienteService);
     }
 
     checar (data) {

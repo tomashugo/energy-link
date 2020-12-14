@@ -1,3 +1,5 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const wa = require('@open-wa/wa-automate');
 const EnergyLink = require('./src/EnergyLink');
 var mongoose = require('mongoose');
@@ -26,14 +28,13 @@ function start(client) {
   const AutoRefreshDatabaseModel = mongoose.model('AutoRefreshDatabase', autoRefreshDatabase);
 
   const model = new AutoRefreshDatabaseModel(obj);
-  model.save().then(() => console.log('criado em', new Date()));
+  model.save().then(() => console.log(`[server.js ${obj.Instance}] AutoRefreshDatabaseModel created at`, new Date()));
 
-  console.log(require.main.filename,process.pid);
+  console.log(`[server.js ${obj.Instance}]`,require.main.filename, process.pid);
 
   const energyLink = new EnergyLink(obj.Instance, obj.Port);
 
   client.onMessage(async message => {
-    console.log("entrou aqui");
-    energyLink.handler(client,message,wa);
+    energyLink.handler(client, message, wa);
   });
 }

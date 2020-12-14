@@ -1,10 +1,12 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 fs = require('fs');
 
 const LOG_ARCHIVE = "/home/tomas/log/commands.txt";
 const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 
 function retornoDaApi (obj) {
-	return function (client,number) { 
+	return function (client, number) { 
 		if (Object.keys(obj).length !== 0) {
 			client.sendText(number,obj.toString());
 
@@ -14,13 +16,31 @@ function retornoDaApi (obj) {
 				var lat = Number(geoLocalizacao.split(',')[0]);
 				var long = Number(geoLocalizacao.split(',')[1]);
 
-				client.sendLocation(number, lat, long, lat + "," + long);
+				client.sendLocation(number, lat, long, obj.getEndereco());
 			}
 		}
 		else {
 			client.sendText(number, CLIENTE_NAO_ENCONTRADO);
 		}
 	}
+}
+
+function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
+    var R = 6371; // Radius of the earth in km
+    var dLat = deg2rad(lat2 - lat1);  // deg2rad below
+    var dLon = deg2rad(lon2 - lon1);
+    var a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2)
+      ;
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    var d = R * c; // Distance in km
+    return d;
+  }
+  
+function deg2rad(deg) {
+    return deg * (Math.PI / 180)
 }
 
 function makeid(length) {
@@ -62,6 +82,10 @@ function unBufferIt (buffer) {
     return JSON.parse(buffer);
 }
 
+function minToMs (min) {
+    return Number(min*60*1000);
+}
+
 module.exports = {
     getArg,
     stringifyArray,
@@ -69,5 +93,7 @@ module.exports = {
     makeid,
     bufferIt,
     unBufferIt,
-    retornoDaApi
+    retornoDaApi,
+    getDistanceFromLatLonInKm,
+    minToMs
 };
