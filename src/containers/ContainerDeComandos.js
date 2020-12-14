@@ -1,3 +1,5 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 class ContainerDeComandos {
     constructor () {
         this.comandos = [];

@@ -1,3 +1,5 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 fs = require('fs');
 
 process.on('message', (body) => {
