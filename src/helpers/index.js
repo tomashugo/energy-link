@@ -16,7 +16,7 @@ function retornoDaApi (obj) {
 				var lat = Number(geoLocalizacao.split(',')[0]);
 				var long = Number(geoLocalizacao.split(',')[1]);
 
-				client.sendLocation(number, lat, long, obj.getEndereco());
+				client.sendLocation(number, lat, long, lat + ',' + long);
 			}
 		}
 		else {
@@ -83,7 +83,7 @@ function unBufferIt (buffer) {
 }
 
 function minToMs (min) {
-    return Number(min*60*1000);
+    return Number(min)*60*1000;
 }
 
 module.exports = {

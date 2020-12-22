@@ -32,7 +32,7 @@ function start(client) {
 
   console.log(`[server.js ${obj.Instance}]`,require.main.filename, process.pid);
 
-  const energyLink = new EnergyLink(obj.Instance, obj.Port);
+  const energyLink = new EnergyLink(obj.Instance, obj.Port, client);
 
   client.onMessage(async message => {
     energyLink.handler(client, message, wa);
