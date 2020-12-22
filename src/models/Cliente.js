@@ -73,6 +73,14 @@ class Cliente {
     getEndereco() {
         return this.endereco;
     }
+
+    get lat () {
+        return Number(this.geo.split(',')[0]);
+    }
+
+    get lng () {
+        return Number(this.geo.split(',')[1]);
+    }
 }
 
 module.exports = Cliente;

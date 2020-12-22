@@ -14,12 +14,21 @@ const Log = require('./models/Log');
 const ContainerDeComandos = require('./containers/ContainerDeComandos')
 const Comando = require('./models/Comando');
 const ClienteService = require('./services/ClienteService');
+const AutoMlService = require('./services/AutoMlService');
 const Escopo = require('./services/Escopo');
 const Constants = require('./helpers/constants');
 const Colors = require('./helpers/colors');
 const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } = require('./helpers/constantFunctions')
 
+var scopeLiveLocationRequest = {
+
+};
+
 var scopeLiveLocation = {
+
+};
+
+var scopeLastLiveLocation = {
 
 };
 
@@ -122,6 +131,27 @@ async function setActualScope (instance, scopeInst, scopeContact, scopeLoc, scop
 	});
 }
 
+
+function checkScopeLastLiveLocation (client) {
+	return function () {
+		const lastLives = Object.keys(scopeLastLiveLocation);
+		const now = new Date();
+		lastLives.forEach(number => {
+			const timeDiference = now - scopeLastLiveLocation[number];
+			if (timeDiference > minToMs(30)) {
+				console.log(`Warning!!! ${number} doesn't respond to liveLocation() for the last ${timeDiference/(60*1000)} minutes`);
+	
+				if (!scopeLiveLocationRequest[number]) {
+					if (now.getHours() < 20 && now.getHours() > 4) {
+						client.sendText(number, 'Por favor, envie novamente a sua localização em tempo real');
+						scopeLiveLocationRequest[number] = true;
+					}
+				}			
+			}
+		});
+	}
+}
+
 getMapLeaderElectrician();
 
 schedule.scheduleJob('*/5 * * * *', function () {
@@ -129,7 +159,7 @@ schedule.scheduleJob('*/5 * * * *', function () {
 });
 
 class EnergyLink {
-	constructor (instance, searchPort) {
+	constructor (instance, searchPort, client) {
 		const clienteService = new ClienteService(searchPort);
 
 		const ajuda = new Comando(
@@ -176,9 +206,14 @@ class EnergyLink {
 		this.container = new ContainerDeComandos();
 		this.container.adicionarComando([ajuda, ping, inst, med, viz]);
 
+		this.autoMlService = new AutoMlService();
+			
 		this.instance = instance;
 		this.searchPort = searchPort;
+		this.client = client;
 		getActualScope (this.instance);
+
+		schedule.scheduleJob('*/5 * * * *', checkScopeLastLiveLocation(this.client));
 	}
 
 	getLeader(number) {
@@ -197,46 +232,23 @@ class EnergyLink {
 		return { leader, region };
 	}
 
-	liveLocationCallback (client) {
-		return function (currentLiveLocation) {
-			console.log(`${ENERGY_LINK(this.instance)} liveLocationCallback()`, currentLiveLocation.id, currentLiveLocation.lat, currentLiveLocation.lng, currentLiveLocation.speed);
-
-			var enderecos = [
-				{ inst: 'Base1CG', 		lat: -22.9063828, lng: -43.5873857 },
-				{ inst: 'Base2CG', 		lat: -22.8860937, lng: -43.5587578 },
-				{ inst: 'CidadeJardim', lat: -22.965625, lng: -43.3843643 },
-				{ inst: 'Cascadura154', lat: -22.8821122, lng: -43.3339235 },
-				{ inst: 'Tindiba1608', 	lat: -22.9259418, lng: -43.3690529 },
-				{ inst: '410056179', 	lat: -22.87501801, lng: -43.41761974 },
-				{ inst: '411358452', 	lat: -22.87646508, lng: -43.41644845 },
-				{ inst: '413511262', 	lat: -22.87650986, lng: -43.41625823 },
-				{ inst: '411358587', 	lat: -22.87650607, lng: -43.41486311 },
-				{ inst: '411358467', 	lat: -22.87655385, lng: -43.41669413 }
-			];
+	liveLocationCallback (instance) {
+		return function (currentLiveLocation) {			
+			console.log(`${ENERGY_LINK(instance)} liveLocationCallback()\t${currentLiveLocation.id}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}`);						
 
 			if (scopeLiveLocation[currentLiveLocation.id]) {
 				scopeLiveLocation[currentLiveLocation.id] = false;
 
-				enderecos.forEach(item => {					
-					var distancia = getDistanceFromLatLonInKm(item.lat, item.lng, currentLiveLocation.lat, currentLiveLocation.lng);
+				var data = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+				var telephoneNumber = currentLiveLocation.id.split('@')[0];
 
-					var data = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-					var telephoneNumber = currentLiveLocation.id.split('@')[0];
-					
-					var text 	= `${data}\t${telephoneNumber}\t${item.inst}\t${Math.round(distancia*1000)}\n`;
-					var latlng	= `${data}\t${telephoneNumber}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}\n`;
-	
-					console.log(`\t[Energy Link ${this.instance}] Distance BDI`, text);
-					console.log(`\t[Energy Link ${this.instance}] Current Live Location`, latlng);
+				var latlng	= `${data}\t${telephoneNumber}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}\n`;
 
-        			fs.appendFile('/home/tomas/log/locations.txt', text, function (err) {
-            			if (err) throw err;
-					});
-					
-					fs.appendFile('/home/tomas/log/latlng.txt', latlng, function (err) {
-            			if (err) throw err;
-        			});
-				});
+				fs.appendFile('/home/tomas/log/latlng.txt', latlng, function (err) {
+					if (err) throw err;
+				});		
+
+				scopeLastLiveLocation[currentLiveLocation.id] = new Date();
 								
 				setTimeout(() => {
 					scopeLiveLocation[currentLiveLocation.id] = true;
@@ -257,34 +269,46 @@ class EnergyLink {
 		liveLocationNumbers.forEach(number => {
 			if (!scopeLiveLocationPromise[number]) {
 				console.log(`\t${ENERGY_LINK(this.instance)} Restoring Live Location from ${number}`);
-				scopeLiveLocationPromise[number] = client.onLiveLocation(number, this.liveLocationCallback(client));						
+				scopeLiveLocationPromise[number] = client.onLiveLocation(number, this.liveLocationCallback(this.instance));						
 				scopeLiveLocation[number] = true;
 				setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
-				setInterval( 
-					function(){ 
-						client.forceUpdateLiveLocation(number) 
-					}, 
-				minToMs(5));
+				
+				var randomNumber = Math.random();
+				randomNumber = randomNumber * 1000 * 60;
+				randomNumber = Math.floor(randomNumber);
+
+				setTimeout(
+					function () {
+						setInterval( 
+							function(){ 
+								client.forceUpdateLiveLocation(number) 
+							}, 
+						minToMs(5))
+					},
+					randomNumber
+				);
+				
 			}
 		});
 
 		if (this.getLeader(prettyNumber).leader) {
 			if(data.shareDuration){
-				console.log(`\t${ENERGY_LINK(this.instance)} Receiving a Live Location object...`);
+				console.log(`\t${ENERGY_LINK(this.instance)} Receiving a Live Location object from ${data.from}...`);
 
 				if (!scopeLiveLocationPromise[data.from]) {
 					scopeLiveLocation[data.from] = true;				
 					setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
 
-					scopeLiveLocationPromise[data.from] = client.onLiveLocation(data.from, this.liveLocationCallback(client));						
+					scopeLiveLocationPromise[data.from] = client.onLiveLocation(data.from, this.liveLocationCallback(this.instance));						
 
 					setInterval( 
 						function(){ 
-							client.forceUpdateLiveLocation(data.from) 
+							client.forceUpdateLiveLocation(data.from);
 						}, 
 					minToMs(5));	
 				} else {
 					console.log(`\t\t${ENERGY_LINK(this.instance)} Need to restore Live Location of ${data.from}`);
+					scopeLiveLocation[data.from] = false;
 				}
 			}
 
@@ -313,6 +337,10 @@ class EnergyLink {
 				scopeLoc[number] = {lat: data.lat, lng: data.lng};
 
 				var replyMsg = Constants.TIPO_BUSCA_LOC;
+
+				if (this.getLeader(prettyNumber).leader === 'Tomas') {
+					replyMsg = Constants.TIPO_BUSCA_LOC2;
+				}
 					
 				client.sendText(number, replyMsg);					
 				
@@ -321,8 +349,9 @@ class EnergyLink {
 			else if (data.mimetype) {
 				console.log(this.instance, sizeof(data))
 
-				if (region != 'Indica') {
-					this.image(client, data);
+				if (region != 'Indica' && region != 'Elcca') {
+					console.log(number);					
+					this.image(client, data);					
 				}
 			}
 			else if (scopeLoc[number]) {
@@ -347,7 +376,39 @@ class EnergyLink {
 
 					this.getNear(client, number, url, lat, lng, this.searchPort);
 					log(region, leader, prettyNumber, 'location-cobranca', '');
-				}				
+				}
+
+				if (loc === 3) {
+					var url = 'http://localhost:7701/loc';
+					client.sendText(number, `Buscando defeitos do PANOP em um raio de 3km`);
+
+					axios.post(url, { lat, lng }).then(response => {
+						var objs = response.data;
+			
+						client.sendText(number, `*${objs.length}* defeitos encontrados`);
+
+						objs.forEach(obj => {
+							var replyMsg = `*Equipamento:* ${obj.equipamento}\n` +
+							`*Alimentador (SE):* ${obj.alimentador} (${obj.subestacao})\n` +
+							`*Tipo de Placa:* ${obj.tipoPlaca} (${obj.descricaoPlaca})\n` +
+							`*Criticidade:* ${obj.criticidade}\n` +
+							`*Responsável Atual:* ${obj.responsavel}\n`+
+							`*Data de Inserção da Placa:* ${obj.dataInsercaoPlaca} (${obj.quantidadeDias} dias)\n` +
+							`*Endereço:* ${obj.endereco}\n\n` +
+							`*Observação:* ${obj.observacao}`;
+
+							client.sendText(number, replyMsg);
+							client.sendLocation(number, obj.lat, obj.lng, obj.equipamento);							
+						});			
+					}).catch(
+						err => {
+							client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
+							client.simulateTyping(number, true);
+						}
+					);
+
+					log(region, leader, prettyNumber, 'panop', '');
+				}
 
 				scopeLoc[number] = false;
 			}
@@ -531,9 +592,7 @@ class EnergyLink {
 			var lat = Number(geoLocalizacao.split(',')[0]);
 			var long = Number(geoLocalizacao.split(',')[1]);
 
-			//client.sendLocation(number, lat, long, lat + "," + long);
-			console.log("clienteSap.getEndereco()");
-			client.sendLocation(number, lat, long, clienteSap.getEndereco());
+			client.sendLocation(number, lat, long, lat + "," + long);
 		}
 	}
 
