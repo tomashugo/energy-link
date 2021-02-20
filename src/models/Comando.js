@@ -1,9 +1,9 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
 class Comando {
-    constructor (seletor, executar, passos, clienteService) {
+    constructor (seletor, passos, clienteService) {
         this.seletor = seletor;
-        this.funcaoExecutar = executar;
+        //this.funcaoExecutar = executar;
         this.passos = passos;
         this.clienteService = clienteService;
     }

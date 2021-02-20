@@ -27,11 +27,12 @@ const ClienteService 		= require('./services/ClienteService');
 const Escopo 				= require('./services/Escopo');
 
 // comandos
-const ComandoAjuda 	= require('./models/ComandoAjuda');
-const ComandoPing 	= require('./models/ComandoPing');
-const ComandoInst 	= require('./models/ComandoInst');
-const ComandoMed 	= require('./models/ComandoMed');
-const ComandoViz 	= require('./models/ComandoViz');
+const ComandoAjuda 		= require('./models/ComandoAjuda');
+const ComandoPing 		= require('./models/ComandoPing');
+const ComandoInst 		= require('./models/ComandoInst');
+const ComandoMed 		= require('./models/ComandoMed');
+const ComandoViz 		= require('./models/ComandoViz');
+const ComandoAptoCorte 	= require('./models/ComandoAptoCorte');
 
 var dbPort = config.get('system.dbPort');
 
@@ -47,18 +48,22 @@ schedule.scheduleJob('*/5 * * * *', function () {
 
 class EnergyLink {
 	constructor (instance, searchPort, client) {
-		const clienteService = new ClienteService(searchPort);
+		this.clienteService 	= new ClienteService(searchPort);
 		
-		const ajuda = new ComandoAjuda();
-		const ping = new ComandoPing();
-		const inst = new ComandoInst(clienteService);
-		const med = new ComandoMed(clienteService);
-		const viz = new ComandoViz(clienteService);
+		this.dbCobranca 		= config.get('system.dbCobranca');
+		this.dbCadastroNumero 	= config.get('system.dbCadastroNumero');
 
-		this.escopo = new Escopo(instance, dbPort);
-		this.container = new ContainerDeComandos();
-		this.container.adicionarComando([ajuda, ping, inst, med, viz]);
-		
+		const ajuda 	= new ComandoAjuda();
+		const ping 		= new ComandoPing();
+		const inst 		= new ComandoInst();
+		const med 		= new ComandoMed();
+		const viz 		= new ComandoViz();
+		const aptoCorte = new ComandoAptoCorte(this.dbCobranca, searchPort);
+
+		this.escopo 	= new Escopo(instance, dbPort);
+		this.container 	= new ContainerDeComandos();
+		this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte]);		
+
 		this.instance = instance;
 		this.searchPort = searchPort;
 		this.client = client;
@@ -215,7 +220,7 @@ class EnergyLink {
 				}
 
 				if (loc === 2) {
-					var url = `http://localhost:${config.get('system.dbCobranca')}/loc`;
+					var url = `http://localhost:${this.dbCobranca}/loc`;
 					client.simulateTyping(number, true);
 					client.sendText(number, Constants.BUSCANDO_APTO_100M);
 
@@ -312,7 +317,7 @@ class EnergyLink {
 					if (consistent) {
 						this.escopo.scopeContact[number] = { leader: contactLeader, ...this.escopo.scopeContact[number] };						
 
-						var url = `http://localhost:${config.get('system.dbCadastroNumero')}/`;
+						var url = `http://localhost:${this.dbCadastroNumero}/`;
 
 						const contactRegion = this.escopo.scopeContact[number]['region'];
 						const contactNumber = this.escopo.scopeContact[number]['number'];
@@ -349,7 +354,7 @@ class EnergyLink {
 				this.container.loopDeComandos(data).forEach(
 					comando => {
 						comando.setLogObject(logObject);
-						comando.executar(client, number, data);
+						comando.executar(client, number, data, this.clienteService);
 						body = '';
 					}
 				);
@@ -391,36 +396,6 @@ class EnergyLink {
 						client.sendText(number, replyMsg);
 
 						break;
-					case body.toUpperCase().startsWith('@APTOCORTE '):
-						var inst = getArg(body); 
-	 
-						var command = body.toLowerCase();
-						command = command.split('@')[1];
-						command = command.split(" ")[0];
-	
-						console.log(command, inst);
-						
-						var url = `http://localhost:${config.get('system.dbCobranca')}/inst`;
-
-						log(region, leader, prettyNumber, command, inst);
-						
-						axios.post(url, { q: inst, port: this.searchPort }).then(response => {        
-							var obj = response.data;
-				
-							if (Object.keys(obj).length != 0) {               
-								const replyMsg = Constants.APTO_CORTE;
-								client.sendText(number, replyMsg);
-								
-								this.sendInstInfo(client, number, obj);
-								console.log(obj);
-							}
-							else {
-								const replyMsg = Constants.NAO_APTO_CORTE;
-								client.sendText(number, replyMsg);
-							}
-						});
-						
-					break;
 					case body.startsWith('@'):
 						var replyMsg = Constants.COMANDO_NAO_ENCONTRADO;
 						client.sendText(number, replyMsg);

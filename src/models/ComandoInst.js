@@ -2,16 +2,15 @@ const Comando = require('./Comando');
 const { retornoDaApi } = require('../helpers');
 
 class ComandoInst extends Comando {
-    constructor (clienteService) {
-        super('@inst', null, 1, null);
+    constructor () {
+        super('@inst', 1, null);
         this.funcaoExecutar = this.comandoInst;
-        this.clienteService = clienteService;
     }
 
-    comandoInst (client, number, data) {
+    comandoInst (client, number, data, clienteService) {
         const inst = data.body.split(" ")[1];
         
-        this.clienteService.getClienteInst(inst)
+        clienteService.getClienteInst(inst)
             .then(retornoDaApi)
             .then(retorno => retorno(client,number));	
     }
