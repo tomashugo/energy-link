@@ -3,7 +3,7 @@ const Constants = require('../helpers/constants');
 
 class ComandoPing extends Comando {
     constructor () {
-        super('@ping', null, 1, null);
+        super('@ping', 1, null);
         this.funcaoExecutar = this.comandoPing;
     }
 

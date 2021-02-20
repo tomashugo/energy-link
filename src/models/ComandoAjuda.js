@@ -3,7 +3,7 @@ const Constants = require('../helpers/constants');
 
 class ComandoAjuda extends Comando {
     constructor () {
-        super('@ajuda', null, 1, null);
+        super('@ajuda', 1, null);
         this.funcaoExecutar = this.comandoAjuda;
     }
 
