@@ -1,25 +1,37 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
-const axios = require('axios').default;
-const fs = require('fs');
-const mime = require('mime');
-const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt, retornoDaApi, minToMs, getMapLeaderElectrician } = require('./helpers');
-var schedule = require('node-schedule');
-var sizeof = require('object-sizeof');
-const cp = require('child_process');
-const path = require('path');
-const Cliente = require('./models/Cliente');
-const Log = require('./models/Log');
-const ContainerDeComandos = require('./containers/ContainerDeComandos')
-const Comando = require('./models/Comando');
-const ClienteService = require('./services/ClienteService');
-const AutoMlService = require('./services/AutoMlService');
-const Escopo = require('./services/Escopo');
-const Constants = require('./helpers/constants');
-const Colors = require('./helpers/colors');
-const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } = require('./helpers/constantFunctions');
-const { ScopeDatabaseModel } = require('../db');
-const config = require('config');
+// módulos públicos
+const axios 	= require('axios').default;
+const fs 		= require('fs');
+const mime 		= require('mime');
+var schedule 	= require('node-schedule');
+var sizeof 		= require('object-sizeof');
+const cp 		= require('child_process');
+const path 		= require('path');
+const config 	= require('config');
+
+// funções e constantes helpers
+const { getArg, log, stringifyArray, makeid, minToMs, getMapLeaderElectrician } 			= require('./helpers');
+const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } 	= require('./helpers/constantFunctions');
+const Constants 																			= require('./helpers/constants');
+
+// modelos
+const Cliente 	= require('./models/Cliente');
+const Log 		= require('./models/Log');
+
+// containeres
+const ContainerDeComandos 	= require('./containers/ContainerDeComandos');
+
+// serviços
+const ClienteService 		= require('./services/ClienteService');
+const Escopo 				= require('./services/Escopo');
+
+// comandos
+const ComandoAjuda 	= require('./models/ComandoAjuda');
+const ComandoPing 	= require('./models/ComandoPing');
+const ComandoInst 	= require('./models/ComandoInst');
+const ComandoMed 	= require('./models/ComandoMed');
+const ComandoViz 	= require('./models/ComandoViz');
 
 var dbPort = config.get('system.dbPort');
 
@@ -36,54 +48,17 @@ schedule.scheduleJob('*/5 * * * *', function () {
 class EnergyLink {
 	constructor (instance, searchPort, client) {
 		const clienteService = new ClienteService(searchPort);
-
-		const ajuda = new Comando(
-			'@ajuda',
-			(client, number) => {
-				const msg = Constants.AJUDA;
-				client.sendText(number, msg);
-			},1);
-
-		const ping = new Comando(
-			'@ping',
-			(client, number) => {			
-				client.sendText(number, Constants.SISTEMA_OPERANDO);						
-			},1);
 		
-		const inst = new Comando(
-			'@inst', (client, number, data) => {
-				var inst = data.body.split(" ")[1];
-				
-				clienteService.getClienteInst(inst)
-					.then(retornoDaApi)
-					.then(retorno => retorno(client,number));	
-			}, 1);
-
-		const med = new Comando(
-			'@med', (client, number, data) => {
-				var med = data.body.split(" ")[1];
-
-				clienteService.getClienteMed(med)
-					.then(retornoDaApi)
-					.then(retorno => retorno(client,number));	
-			}, 1);
-
-		const viz = new Comando (
-			'@viz', (client, number, data) => {
-				var med = data.body.split(" ")[1];
-
-				clienteService.getMedidoresVizinhos(med)
-					.then(retorno => {
-						client.sendText(number, retorno);
-					})
-			}, 1);
+		const ajuda = new ComandoAjuda();
+		const ping = new ComandoPing();
+		const inst = new ComandoInst(clienteService);
+		const med = new ComandoMed(clienteService);
+		const viz = new ComandoViz(clienteService);
 
 		this.escopo = new Escopo(instance, dbPort);
 		this.container = new ContainerDeComandos();
 		this.container.adicionarComando([ajuda, ping, inst, med, viz]);
-
-		this.autoMlService = new AutoMlService();
-			
+		
 		this.instance = instance;
 		this.searchPort = searchPort;
 		this.client = client;
@@ -199,7 +174,6 @@ class EnergyLink {
 				console.log(this.instance,contactNumber[0]);
 
 				this.escopo.scopeContact[number] = { number: contactNumber[0], next: 'region' };
-				//setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
 				this.escopo.setActualScope();
 
 				var replyMsg = Constants.VINCULO_NUMERO_REGIONAL;
@@ -213,11 +187,7 @@ class EnergyLink {
 				this.escopo.scopeLoc[number] = {lat: data.lat, lng: data.lng};
 
 				var replyMsg = Constants.TIPO_BUSCA_LOC;
-
-				if (this.getLeader(prettyNumber).leader === 'Tomas') {
-					replyMsg = Constants.TIPO_BUSCA_LOC2;
-				}
-					
+				
 				client.sendText(number, replyMsg);					
 				
 				this.escopo.setActualScope();
@@ -396,7 +366,7 @@ class EnergyLink {
 							client.sendText(number, replyMsg);
 
 							log(region, leader, prettyNumber, 'ns', ns);
-							console.log(this.instance, "@ns", ns);
+							console.log(this.instance, '@ns', ns);
 						}
 						break;
 					case body.toUpperCase().startsWith('@NUM '):
@@ -469,8 +439,8 @@ class EnergyLink {
 		if (coord) {
 			const geoLocalizacao = coord.replace(/,/g, '.').replace(/[0-9](-)/g, ',-');
 
-			var lat = Number(geoLocalizacao.split(',')[0]);
-			var long = Number(geoLocalizacao.split(',')[1]);
+			var lat 	= Number(geoLocalizacao.split(',')[0]);
+			var long 	= Number(geoLocalizacao.split(',')[1]);
 
 			client.sendLocation(number, lat, long, lat + "," + long);
 		}
