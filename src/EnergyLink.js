@@ -3,10 +3,9 @@
 const axios = require('axios').default;
 const fs = require('fs');
 const mime = require('mime');
-const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt, retornoDaApi, getDistanceFromLatLonInKm, minToMs } = require('./helpers');
+const { getArg, log, stringifyArray, makeid, bufferIt, unBufferIt, retornoDaApi, minToMs, getMapLeaderElectrician } = require('./helpers');
 var schedule = require('node-schedule');
 var sizeof = require('object-sizeof');
-const mongoose = require('mongoose');
 const cp = require('child_process');
 const path = require('path');
 const Cliente = require('./models/Cliente');
@@ -18,144 +17,20 @@ const AutoMlService = require('./services/AutoMlService');
 const Escopo = require('./services/Escopo');
 const Constants = require('./helpers/constants');
 const Colors = require('./helpers/colors');
-const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } = require('./helpers/constantFunctions')
+const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } = require('./helpers/constantFunctions');
+const { ScopeDatabaseModel } = require('../db');
+const config = require('config');
 
-var scopeLiveLocationRequest = {
+var dbPort = config.get('system.dbPort');
 
-};
-
-var scopeLiveLocation = {
-
-};
-
-var scopeLastLiveLocation = {
-
-};
-
-var scopeLiveLocationPromise = {
-	
-};
-
-var scopeInst = {
-
-};
-
-var scopeContact = {
-
-};
-
-var scopeLoc = {
-	
-};
-
-const mapLeaderElectrician = {
-	
-};
-
-mongoose.connect('mongodb://localhost:27017/test', {useNewUrlParser: true, useUnifiedTopology: true});
-var Schema = mongoose.Schema;
-
-var scopeDatabaseModel = new Schema({
-    Instance: String,
-    scopeInst: Buffer,
-	scopeContact: Buffer,
-	scopeLoc: Buffer,
-	scopeLiveLocation: Buffer
+getMapLeaderElectrician(dbPort).then(retorno => {
+	mapLeaderElectrician = retorno;
 });
 
-const ScopeDatabaseModel = mongoose.model('ScopeDatabaseModel', scopeDatabaseModel);
-
-var dbPort = 7790;
-
-async function getMapLeaderElectrician() {
-	var url = 'http://localhost:' + dbPort + '/';
-
-	axios.get(url, {
-		'maxBodyLength': Infinity,
-		'maxContentLength': Infinity,
-	}).then(response => {
-		var obj = response.data;
-
-		obj.forEach((element) => {
-			const region = element.region;
-			const leader = element.leader;
-			const number = element.number;
-
-			if (!mapLeaderElectrician[region]) {
-				mapLeaderElectrician[region] = {};
-			}
-
-			if (!mapLeaderElectrician[region][leader])
-				mapLeaderElectrician[region][leader] = [];
-
-			mapLeaderElectrician[region][leader].push(number);
-		})
-	});
-}
-
-async function getActualScope (instance) {
-	ScopeDatabaseModel.find({Instance: instance}).exec().then(responses => {
-		if (responses.length) {
-			responses.forEach(r => {
-				scopeInst = unBufferIt(r.scopeInst);
-				scopeContact = unBufferIt(r.scopeContact);
-				scopeLoc = unBufferIt(r.scopeLoc);
-				scopeLiveLocation = unBufferIt(r.scopeLiveLocation);
-			});
-		}
-	});
-}
-
-async function setActualScope (instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation) {
-	ScopeDatabaseModel.find({Instance: instance}).exec().then(responses => {
-		if (responses.length) {			
-			responses.forEach(r => {
-				r.scopeInst = bufferIt(scopeInst);
-				r.scopeContact = bufferIt(scopeContact);
-				r.scopeLoc = bufferIt(scopeLoc);
-				r.scopeLiveLocation = bufferIt(scopeLiveLocation);
-				r.save();
-			});
-		}
-		else {
-			const obj = {
-				Instance: instance, 
-				scopeInst: bufferIt(scopeInst), 
-				scopeContact: bufferIt(scopeContact),
-				scopeLoc: bufferIt(scopeLoc),
-				scopeLiveLocation: bufferIt(scopeLiveLocation),
-			};
-			const model = new ScopeDatabaseModel(obj);
-			model.save().then(() => console.log('[Energy Link] Scope Object Created At',new Date()));
-		}
-	});
-}
-
-
-function checkScopeLastLiveLocation (client) {
-	return function () {
-		const lastLives = Object.keys(scopeLastLiveLocation);
-		const now = new Date();
-		lastLives.forEach(number => {
-			const timeDiference = now - scopeLastLiveLocation[number];
-			if (timeDiference > minToMs(30)) {
-				console.log(`Warning!!! ${number} doesn't respond to liveLocation() for the last ${timeDiference/(60*1000)} minutes`);
-	
-				if (!scopeLiveLocationRequest[number]) {
-					if (now.getHours() < 20 && now.getHours() > 4) {
-						client.sendText(number, 'Por favor, envie novamente a sua localização em tempo real');
-						scopeLiveLocationRequest[number] = true;
-					}
-				}			
-			}
-		});
-	}
-}
-
-getMapLeaderElectrician();
-
 schedule.scheduleJob('*/5 * * * *', function () {
-	getMapLeaderElectrician();
+	getMapLeaderElectrician(dbPort).then(retorno => {
+		mapLeaderElectrician = retorno;
+	});;
 });
 
 class EnergyLink {
@@ -203,6 +78,7 @@ class EnergyLink {
 					})
 			}, 1);
 
+		this.escopo = new Escopo(instance, dbPort);
 		this.container = new ContainerDeComandos();
 		this.container.adicionarComando([ajuda, ping, inst, med, viz]);
 
@@ -211,9 +87,9 @@ class EnergyLink {
 		this.instance = instance;
 		this.searchPort = searchPort;
 		this.client = client;
-		getActualScope (this.instance);
+		this.escopo.getActualScope();
 
-		schedule.scheduleJob('*/5 * * * *', checkScopeLastLiveLocation(this.client));
+		//schedule.scheduleJob('*/5 * * * *', this.escopo.checkScopeLastLiveLocation(this.client));
 	}
 
 	getLeader(number) {
@@ -239,7 +115,7 @@ class EnergyLink {
 			if (scopeLiveLocation[currentLiveLocation.id]) {
 				scopeLiveLocation[currentLiveLocation.id] = false;
 
-				var data = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+				var data = new Date().toLocaleString(config.get('system.language'), { timeZone: config.get('system.timeZone') });
 				var telephoneNumber = currentLiveLocation.id.split('@')[0];
 
 				var latlng	= `${data}\t${telephoneNumber}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}\n`;
@@ -264,7 +140,7 @@ class EnergyLink {
 
 		var logObject = new Log(this.instance, this.getLeader(prettyNumber).leader, prettyNumber);
 
-		var liveLocationNumbers = Object.keys(scopeLiveLocation);
+		/*var liveLocationNumbers = Object.keys(scopeLiveLocation);
 
 		liveLocationNumbers.forEach(number => {
 			if (!scopeLiveLocationPromise[number]) {
@@ -289,10 +165,10 @@ class EnergyLink {
 				);
 				
 			}
-		});
+		});*/
 
 		if (this.getLeader(prettyNumber).leader) {
-			if(data.shareDuration){
+			if(data.shareDuration && false){
 				console.log(`\t${ENERGY_LINK(this.instance)} Receiving a Live Location object from ${data.from}...`);
 
 				if (!scopeLiveLocationPromise[data.from]) {
@@ -312,10 +188,9 @@ class EnergyLink {
 				}
 			}
 
-			var leader = this.getLeader(prettyNumber).leader;
-			var region = this.getLeader(prettyNumber).region;
+			var { leader, region } = this.getLeader(prettyNumber);
 
-			const body = data.body;
+			const { body } = data;
 			const number = data.from;
 
 			if (data.type === 'vcard') {
@@ -323,8 +198,9 @@ class EnergyLink {
 				const contactNumber = vcard.match(/([0-9]{12,13})/g);
 				console.log(this.instance,contactNumber[0]);
 
-				scopeContact[number] = { number: contactNumber[0], next: 'region' };
-				setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+				this.escopo.scopeContact[number] = { number: contactNumber[0], next: 'region' };
+				//setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+				this.escopo.setActualScope();
 
 				var replyMsg = Constants.VINCULO_NUMERO_REGIONAL;
 				var regions = Object.keys(mapLeaderElectrician);
@@ -334,7 +210,7 @@ class EnergyLink {
 			else if (data.lat && data.lng && !data.shareDuration) {
 				console.log(this.instance, data.lat, data.lng);
 
-				scopeLoc[number] = {lat: data.lat, lng: data.lng};
+				this.escopo.scopeLoc[number] = {lat: data.lat, lng: data.lng};
 
 				var replyMsg = Constants.TIPO_BUSCA_LOC;
 
@@ -344,7 +220,7 @@ class EnergyLink {
 					
 				client.sendText(number, replyMsg);					
 				
-				setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+				this.escopo.setActualScope();
 			}
 			else if (data.mimetype) {
 				console.log(this.instance, sizeof(data))
@@ -354,23 +230,22 @@ class EnergyLink {
 					this.image(client, data);					
 				}
 			}
-			else if (scopeLoc[number]) {
+			else if (this.escopo.scopeLoc[number]) {
 				const loc = +body;
 
-				var lat = scopeLoc[number].lat;
-				var lng = scopeLoc[number].lng;
+				var { lat, lng } = this.escopo.scopeLoc[number];
 				
 				if (loc === 1) {
 					var url = `http://localhost:${this.searchPort}/loc`;
 					client.simulateTyping(number, true);
-					client.sendText(number, Constants.BUSCANDO_100KWH_50M);
+					client.sendText(number, Constants.BUSCANDO_1000KWH_1000M);
 
 					this.getNear(client, number, url, lat, lng, this.searchPort);
 					log(region, leader, prettyNumber, 'location', '');
 				}
 
 				if (loc === 2) {
-					var url = 'http://localhost:7722/loc';
+					var url = `http://localhost:${config.get('system.dbCobranca')}/loc`;
 					client.simulateTyping(number, true);
 					client.sendText(number, Constants.BUSCANDO_APTO_100M);
 
@@ -378,7 +253,7 @@ class EnergyLink {
 					log(region, leader, prettyNumber, 'location-cobranca', '');
 				}
 
-				if (loc === 3) {
+				if (loc === 3 && false) {
 					var url = 'http://localhost:7701/loc';
 					client.sendText(number, `Buscando defeitos do PANOP em um raio de 3km`);
 
@@ -410,10 +285,10 @@ class EnergyLink {
 					log(region, leader, prettyNumber, 'panop', '');
 				}
 
-				scopeLoc[number] = false;
+				this.escopo.scopeLoc[number] = false;
 			}
-			else if (scopeContact[number]) {
-				if (scopeContact[number].next === 'region') {
+			else if (this.escopo.scopeContact[number]) {
+				if (this.escopo.scopeContact[number].next === 'region') {
 					const regions = Object.keys(mapLeaderElectrician);
 					const regionNumber = +body;
 
@@ -429,10 +304,10 @@ class EnergyLink {
 					}
 
 					if (consistent) {
-						scopeContact[number] = { ...scopeContact[number], region: contactRegion };
-						scopeContact[number].next = 'leader';
+						this.escopo.scopeContact[number] = { ...this.escopo.scopeContact[number], region: contactRegion };
+						this.escopo.scopeContact[number].next = 'leader';
 												
-						setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+						this.escopo.setActualScope();
 
 						if (mapLeaderElectrician[contactRegion]) {							
 							var replyMsg = VINCULAR_LIDER_REGIONAL(contactRegion);
@@ -448,8 +323,8 @@ class EnergyLink {
 						client.sendText(number, replyMsg);
 					}
 				}
-				else if (scopeContact[number].next === 'leader') {
-					const leaders = mapLeaderElectrician[scopeContact[number].region] ? Object.keys(mapLeaderElectrician[scopeContact[number].region]) : [];
+				else if (this.escopo.scopeContact[number].next === 'leader') {
+					const leaders = mapLeaderElectrician[this.escopo.scopeContact[number].region] ? Object.keys(mapLeaderElectrician[this.escopo.scopeContact[number].region]) : [];
 
 					const leaderNumber = +body;
 
@@ -465,33 +340,38 @@ class EnergyLink {
 					}
 
 					if (consistent) {
-						scopeContact[number] = { leader: contactLeader, ...scopeContact[number] };						
+						this.escopo.scopeContact[number] = { leader: contactLeader, ...this.escopo.scopeContact[number] };						
 
-						var url = 'http://localhost:7790/';
+						var url = `http://localhost:${config.get('system.dbCadastroNumero')}/`;
 
-						const contactRegion = scopeContact[number]['region'];
-						const contactNumber = scopeContact[number]['number'];
+						const contactRegion = this.escopo.scopeContact[number]['region'];
+						const contactNumber = this.escopo.scopeContact[number]['number'];
 
 						console.log(this.instance, contactRegion, contactLeader, contactNumber);
 
-						axios.post(url, { region: contactRegion, leader: contactLeader, number: contactNumber }).then(response => {
-							var obj = response.data;
+						try {
+							axios.post(url, { region: contactRegion, leader: contactLeader, number: contactNumber }).then(response => {
+								var obj = response.data;
+		
+								if (obj.code === 200) {
+									client.sendText(number, Constants.NUMERO_ADICIONADO);
+									getMapLeaderElectrician(dbPort);
+								}
+								if (obj.code === 400) {
+									client.sendText(number, Constants.NUMERO_JA_CADASTRADO);
+								}
+							}).catch(
+								err => {
+									client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
+								}
+							);
+						}
+						catch (erro) {
+							console.log(erro);
+						}						
 
-							if (obj.code === 200) {
-								client.sendText(number, Constants.NUMERO_ADICIONADO);
-								getMapLeaderElectrician();
-							}
-							if (obj.code === 400) {
-								client.sendText(number, Constants.NUMERO_JA_CADASTRADO);
-							}
-						}).catch(
-							err => {
-								client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
-							}
-						);
-
-						scopeContact[number] = false;
-						setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+						this.escopo.scopeContact[number] = false;
+						this.escopo.setActualScope();
 					}
 				}
 			}
@@ -508,9 +388,9 @@ class EnergyLink {
 					case body.toUpperCase().startsWith('@NS '):
 						if (region != 'Indica' && region != 'Elcca') {
 							var ns = getArg(body);
-							scopeInst[number] = ns;
+							this.escopo.scopeInst[number] = ns;
 
-							setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+							this.escopo.setActualScope();
 
 							var replyMsg = Constants.SALVAR_ARQUIVOS_NS + ns;
 							client.sendText(number, replyMsg);
@@ -531,8 +411,8 @@ class EnergyLink {
 
 						console.log(command, numberToAdd);
 
-						scopeContact[number] = { number: numberToAdd, next: 'region' };
-						setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
+						this.escopo.scopeContact[number] = { number: numberToAdd, next: 'region' };
+						this.escopo.setActualScope();
 
 						var replyMsg = Constants.VINCULO_NUMERO_REGIONAL;
 						var regions = Object.keys(mapLeaderElectrician);
@@ -550,7 +430,7 @@ class EnergyLink {
 	
 						console.log(command, inst);
 						
-						var url = 'http://localhost:7722/inst';						
+						var url = `http://localhost:${config.get('system.dbCobranca')}/inst`;
 
 						log(region, leader, prettyNumber, command, inst);
 						
@@ -616,7 +496,6 @@ class EnergyLink {
 		}).catch(
 			err => {
 				client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
-				client.simulateTyping(number, true);
 			}
 		);
 	}
@@ -653,7 +532,7 @@ class EnergyLink {
 			var number = message.chatId.split('@')[0];
 			var leader = this.getLeader(number).leader;
 			var region = this.getLeader(number).region;
-			var actualScope = scopeInst[message.from] ? scopeInst[message.from] : "default";
+			var actualScope = this.escopo.scopeInst[message.from] ? this.escopo.scopeInst[message.from] : "default";
 
 			var directorySender = path.join(Constants.DIRETORIO_MEDIA,region,leader,number,actualScope);
 

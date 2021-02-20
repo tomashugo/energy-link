@@ -1,8 +1,7 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
-const axios = require('axios').default;
-const mongoose = require('mongoose');
 const { bufferIt, unBufferIt } = require('../helpers');
+const { ScopeDatabaseModel } = require('../../db');
 
 class Escopo {
     constructor (instance, dbPort) {
@@ -11,71 +10,85 @@ class Escopo {
 
         this.scopeInst = {};        
         this.scopeContact = {};        
-        this.mapLeaderElectrician = {};
+        this.scopeLoc = {};
+        this.scopeLiveLocation = {};
+        this.scopeLiveLocationRequest = {};        
+        this.scopeLiveLocation = {};        
+        this.scopeLastLiveLocation = {};        
+        this.scopeLiveLocationPromise = {};
 
-        mongoose.connect('mongodb://localhost:27017/test', {useNewUrlParser: true, useUnifiedTopology: true});
-        var Schema = mongoose.Schema;
-
-        var scopeDatabaseModel = new Schema({
-            Instance: String,
-            scopeInst: Buffer,
-            scopeContact: Buffer
-        });
-
-        this.ScopeDatabaseModel = mongoose.model('ScopeDatabaseModel', scopeDatabaseModel);
+        this.ScopeDatabaseModel = ScopeDatabaseModel;
     }
 
-    getMapLeaderElectrician() {    
-        axios.get(this.url, {
-            'maxBodyLength': Infinity,
-            'maxContentLength': Infinity,
-        }).then(response => {
-            var obj = response.data;
-    
-            obj.forEach((element) => {
-                const region = element.region;
-                const leader = element.leader;
-                const number = element.number;
-    
-                if (!this.mapLeaderElectrician[region]) {
-                    this.mapLeaderElectrician[region] = {};
-                }
-    
-                if (!this.mapLeaderElectrician[region][leader])
-                    this.mapLeaderElectrician[region][leader] = [];
-    
-                this.mapLeaderElectrician[region][leader].push(number);
-            })
-        });
-    }
-    
     getActualScope () {
+        this.scopeInst = {};
+        this.scopeContact = {};
+        this.scopeLoc = {};
+        this.scopeLiveLocation = {};
+
         this.ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
             if (responses.length) {
                 responses.forEach(r => {
                     this.scopeInst = unBufferIt(r.scopeInst);
                     this.scopeContact = unBufferIt(r.scopeContact);
+                    this.scopeLoc = unBufferIt(r.scopeLoc);
+                    this.scopeLiveLocation = unBufferIt(r.scopeLiveLocation);
                 });
             }
         });
     }
-    
+
     setActualScope () {
-        this.ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
-            if (responses.length) {			
-                responses.forEach(r => {
-                    r.scopeInst = bufferIt(this.scopeInst);
-                    r.scopeContact = bufferIt(this.scopeContact);
-                    r.save();
-                });
-            }
-            else {
-                const obj = {Instance: this.instance, scopeInst: bufferIt(this.scopeInst), scopeContact: bufferIt(this.scopeContact)};
-                const model = new this.ScopeDatabaseModel(obj);
-                model.save().then(() => console.log('criado em',new Date()));
-            }
-        });
+        try {
+            this.ScopeDatabaseModel.find({Instance: this.instance}).exec().then(responses => {
+                if (responses.length) {			
+                    responses.forEach(r => {
+                        r.scopeInst = bufferIt(this.scopeInst);
+                        r.scopeContact = bufferIt(this.scopeContact);
+                        r.scopeLoc = bufferIt(this.scopeLoc);
+                        r.scopeLiveLocation = bufferIt(this.scopeLiveLocation);
+                        r.save();
+                    });
+                }
+                else {
+                    const obj = {
+                        Instance: this.instance, 
+                        scopeInst: bufferIt(this.scopeInst), 
+                        scopeContact: bufferIt(this.scopeContact),
+                        scopeLoc: bufferIt(this.scopeLoc),
+                        scopeLiveLocation: bufferIt(this.scopeLiveLocation),
+                    };
+                    const model = new ScopeDatabaseModel(obj);
+                    model.save().then(() => console.log('[Energy Link] Scope Object Created At', new Date()));
+                }
+            });
+        }
+        catch (erro) {
+            console.log(error);
+        }
     }
+
+    //deprecated
+    checkScopeLastLiveLocation (client) {
+        return function () {
+            const lastLives = Object.keys(this.scopeLastLiveLocation);
+            const now = new Date();
+            lastLives.forEach(number => {
+                const timeDiference = now - this.scopeLastLiveLocation[number];
+                if (timeDiference > minToMs(30)) {
+                    console.log(`Warning!!! ${number} doesn't respond to liveLocation() for the last ${timeDiference/(60*1000)} minutes`);
+        
+                    if (!this.scopeLiveLocationRequest[number]) {
+                        if (now.getHours() < 20 && now.getHours() > 4) {
+                            client.sendText(number, 'Por favor, envie novamente a sua localização em tempo real');
+                            this.scopeLiveLocationRequest[number] = true;
+                        }
+                    }			
+                }
+            });
+        }
+    }
+
 }
 
 module.exports = Escopo;
