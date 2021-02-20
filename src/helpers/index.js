@@ -1,8 +1,10 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
 fs = require('fs');
+const axios = require('axios').default;
+const config = require('config');
 
-const LOG_ARCHIVE = "/home/tomas/log/commands.txt";
+const LOG_ARCHIVE = config.get('system.log_archive');
 const CLIENTE_NAO_ENCONTRADO = "Cliente não encontrado";
 
 function retornoDaApi (obj) {
@@ -65,7 +67,7 @@ function stringifyArray(initialArray) {
 
 function log(region, leader, number, command, argument) {
     var data = new Date();
-    data = data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    data = data.toLocaleString(config.get('system.language'), { timeZone: config.get('system.timeZone') });
     var text = data + "\t" + region + "\t" + leader + "\t" + number + "\t" + command + "\t" + argument + "\n";
 
     fs.appendFile(LOG_ARCHIVE, text, function (err) {
@@ -86,6 +88,38 @@ function minToMs (min) {
     return Number(min)*60*1000;
 }
 
+async function getMapLeaderElectrician(dbPort) {
+    var mapLeaderElectrician = {
+	
+    };
+
+	var url = 'http://localhost:' + dbPort + '/';
+
+	return axios.get(url, {
+		'maxBodyLength': Infinity,
+		'maxContentLength': Infinity,
+	}).then(response => {
+		var obj = response.data;
+
+		obj.forEach((element) => {
+			const region = element.region;
+			const leader = element.leader;
+			const number = element.number;
+
+			if (!mapLeaderElectrician[region]) {
+				mapLeaderElectrician[region] = {};
+			}
+
+			if (!mapLeaderElectrician[region][leader])
+				mapLeaderElectrician[region][leader] = [];
+
+			mapLeaderElectrician[region][leader].push(number);
+		});
+
+        return mapLeaderElectrician;
+	});   
+}
+
 module.exports = {
     getArg,
     stringifyArray,
@@ -95,5 +129,6 @@ module.exports = {
     unBufferIt,
     retornoDaApi,
     getDistanceFromLatLonInKm,
-    minToMs
+    minToMs,
+    getMapLeaderElectrician
 };

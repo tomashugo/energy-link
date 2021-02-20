@@ -10,6 +10,7 @@ const Constants = {
     NUMERO_JA_CADASTRADO: 'Número já cadastrado no banco de dados.',
     INST_NAO_ATENDE_CRITERIO: 'Nenhuma instalação atende ao critério de busca',
     BUSCANDO_100KWH_50M: '*Buscando instalações faturando até 100kWh em um raio de 50 metros próximos a você.*',
+    BUSCANDO_1000KWH_1000M: '*Buscando instalações faturando até 1000kWh em um raio de 1000 metros próximos a você.*',
     BUSCANDO_APTO_100M: '*Buscando instalações aptas a corte em um raio de 100 metros próximos a você.*',
     BUSCANDO_VIZINHOS: '*Buscando os medidores vizinhos anteriores e posteriores ao medidor informado:*\n',
     CLIENTE_NAO_ENCONTRADO: '*Cliente Não Encontrado*',
@@ -23,7 +24,7 @@ const Constants = {
         '*@viz medidor* Busca informações dos medidores vizinhos ao medidor informado.\n' + 
         '*@aptocorte instalação* Informa se a instalação informada está apta a ser cortada',
     TIPO_BUSCA_LOC: '*Tipos de buscas disponíveis:*\n'+
-        '1 - Clientes faturando até 100kWh em um raio de 50 metros\n'+
+        '1 - Clientes faturando até 1000kWh em um raio de 1000 metros\n'+
         '2 - Clientes aptos a corte em um raio de 100 metros.\n\n'+
         'Digite o número referente à opção desejada',
     TIPO_BUSCA_LOC2: '*Tipos de buscas disponíveis:*\n'+
