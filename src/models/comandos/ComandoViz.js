@@ -1,8 +1,10 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const Comando = require('./Comando');
 
 class ComandoViz extends Comando {
     constructor () {
-        super('@viz', 1, null);
+        super('@viz');
         this.funcaoExecutar = this.comandoViz;
     }
 

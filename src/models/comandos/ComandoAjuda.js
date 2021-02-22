@@ -1,9 +1,11 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const Comando = require('./Comando');
-const Constants = require('../helpers/constants');
+const Constants = require('../../helpers/constants');
 
 class ComandoAjuda extends Comando {
     constructor () {
-        super('@ajuda', 1, null);
+        super('@ajuda');
         this.funcaoExecutar = this.comandoAjuda;
     }
 

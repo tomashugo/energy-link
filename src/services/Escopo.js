@@ -1,12 +1,20 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
-const { bufferIt, unBufferIt } = require('../helpers');
-const { ScopeDatabaseModel } = require('../../db');
+// global modules
+const config = require('config');
+
+// local modules
+const { bufferIt, unBufferIt }      = require('../helpers');
+const { ScopeDatabaseModel }        = require('../../db');
+
+// config
+const backend_url       = config.get('backend.url');
+const Constants         = require('../helpers/constants');
 
 class Escopo {
     constructor (instance, dbPort) {
         this.instance = instance;
-        this.url = 'http://localhost:' + dbPort + '/';
+        this.url = `${backend_url}:${dbPort}/`;
 
         this.scopeInst = {};        
         this.scopeContact = {};        
@@ -59,7 +67,7 @@ class Escopo {
                         scopeLiveLocation: bufferIt(this.scopeLiveLocation),
                     };
                     const model = new ScopeDatabaseModel(obj);
-                    model.save().then(() => console.log('[Energy Link] Scope Object Created At', new Date()));
+                    model.save().then(() => console.log(Constants.SCOPE_CREATED, new Date()));
                 }
             });
         }
@@ -69,6 +77,7 @@ class Escopo {
     }
 
     //deprecated
+    /*
     checkScopeLastLiveLocation (client) {
         return function () {
             const lastLives = Object.keys(this.scopeLastLiveLocation);
@@ -87,7 +96,7 @@ class Escopo {
                 }
             });
         }
-    }
+    }*/
 
 }
 

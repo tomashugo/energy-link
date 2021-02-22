@@ -1,9 +1,11 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const Comando = require('./Comando');
-const { retornoDaApi } = require('../helpers');
+const { retornoDaApi } = require('../../helpers');
 
 class ComandoMed extends Comando {
     constructor () {
-        super('@med', 1, null);
+        super('@med');
         this.funcaoExecutar = this.comandoMed;
     }
 

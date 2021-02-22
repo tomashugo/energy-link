@@ -1,10 +1,17 @@
 {
-    "system": {
+    "system": {        
         "log_archive": "/home/tomas/log/commands.txt",
         "language": "pt-BR",
         "timeZone": "America/Sao_Paulo",
         "dbCobranca": 7722,
         "dbCadastroNumero": 7790,
         "dbPort": 7790
+    },
+    "backend": {
+        "url": "http://localhost",
+        "rotaInstalacao": "inst",
+        "rotaMedidor": "med",
+        "rotaVizinho": "viz",
+        "rotaLocalizacao": "loc"
     }
 }

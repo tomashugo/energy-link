@@ -2,39 +2,40 @@
 
 // módulos públicos
 const axios 	= require('axios').default;
-const fs 		= require('fs');
-const mime 		= require('mime');
 var schedule 	= require('node-schedule');
-var sizeof 		= require('object-sizeof');
-const cp 		= require('child_process');
-const path 		= require('path');
 const config 	= require('config');
 
 // funções e constantes helpers
-const { getArg, log, stringifyArray, makeid, minToMs, getMapLeaderElectrician } 			= require('./helpers');
-const { NOME_LIDER_NOVA_REGIONAL, INST_ENCONTRADAS, VINCULAR_LIDER_REGIONAL, ENERGY_LINK } 	= require('./helpers/constantFunctions');
-const Constants 																			= require('./helpers/constants');
+const { log, getMapLeaderElectrician } 		= require('./helpers');
+const { INST_ENCONTRADAS, ENERGY_LINK } 	= require('./helpers/constantFunctions');
+const Constants 							= require('./helpers/constants');
 
 // modelos
 const Cliente 	= require('./models/Cliente');
 const Log 		= require('./models/Log');
 
-// containeres
+// containers
 const ContainerDeComandos 	= require('./containers/ContainerDeComandos');
 
 // serviços
-const ClienteService 		= require('./services/ClienteService');
-const Escopo 				= require('./services/Escopo');
+const ClienteService = require('./services/ClienteService');
+const Escopo 		 = require('./services/Escopo');
+const MediaService   = require('./services/MediaService');
 
 // comandos
-const ComandoAjuda 		= require('./models/ComandoAjuda');
-const ComandoPing 		= require('./models/ComandoPing');
-const ComandoInst 		= require('./models/ComandoInst');
-const ComandoMed 		= require('./models/ComandoMed');
-const ComandoViz 		= require('./models/ComandoViz');
-const ComandoAptoCorte 	= require('./models/ComandoAptoCorte');
+const ComandoAjuda 		= require('./models/comandos/ComandoAjuda');
+const ComandoPing 		= require('./models/comandos/ComandoPing');
+const ComandoInst 		= require('./models/comandos/ComandoInst');
+const ComandoMed 		= require('./models/comandos/ComandoMed');
+const ComandoViz 		= require('./models/comandos/ComandoViz');
+const ComandoAptoCorte 	= require('./models/comandos/ComandoAptoCorte');
+const ComandoMedia		= require('./models/comandos/ComandoMedia');
+const ComandoNum		= require('./models/comandos/ComandoNum');
 
-var dbPort = config.get('system.dbPort');
+// configs
+const dbPort 			= config.get('system.dbPort');
+const backend_url 		= config.get('backend.url');
+const rotaLocalizacao 	= config.get('backend.rotaLocalizacao');
 
 getMapLeaderElectrician(dbPort).then(retorno => {
 	mapLeaderElectrician = retorno;
@@ -43,12 +44,15 @@ getMapLeaderElectrician(dbPort).then(retorno => {
 schedule.scheduleJob('*/5 * * * *', function () {
 	getMapLeaderElectrician(dbPort).then(retorno => {
 		mapLeaderElectrician = retorno;
-	});;
+	});
 });
 
 class EnergyLink {
 	constructor (instance, searchPort, client) {
+		this.escopo 			= new Escopo(instance, dbPort);
+
 		this.clienteService 	= new ClienteService(searchPort);
+		this.mediaService		= new MediaService(this.escopo);
 		
 		this.dbCobranca 		= config.get('system.dbCobranca');
 		this.dbCadastroNumero 	= config.get('system.dbCadastroNumero');
@@ -58,11 +62,12 @@ class EnergyLink {
 		const inst 		= new ComandoInst();
 		const med 		= new ComandoMed();
 		const viz 		= new ComandoViz();
-		const aptoCorte = new ComandoAptoCorte(this.dbCobranca, searchPort);
+		const media		= new ComandoMedia();
+		const aptoCorte = new ComandoAptoCorte(searchPort);
+		const num		= new ComandoNum();
 
-		this.escopo 	= new Escopo(instance, dbPort);
 		this.container 	= new ContainerDeComandos();
-		this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte]);		
+		this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte, media, num]);
 
 		this.instance = instance;
 		this.searchPort = searchPort;
@@ -86,107 +91,22 @@ class EnergyLink {
 		}
 
 		return { leader, region };
-	}
-
-	liveLocationCallback (instance) {
-		return function (currentLiveLocation) {			
-			console.log(`${ENERGY_LINK(instance)} liveLocationCallback()\t${currentLiveLocation.id}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}`);						
-
-			if (scopeLiveLocation[currentLiveLocation.id]) {
-				scopeLiveLocation[currentLiveLocation.id] = false;
-
-				var data = new Date().toLocaleString(config.get('system.language'), { timeZone: config.get('system.timeZone') });
-				var telephoneNumber = currentLiveLocation.id.split('@')[0];
-
-				var latlng	= `${data}\t${telephoneNumber}\t${currentLiveLocation.lat}\t${currentLiveLocation.lng}\n`;
-
-				fs.appendFile('/home/tomas/log/latlng.txt', latlng, function (err) {
-					if (err) throw err;
-				});		
-
-				scopeLastLiveLocation[currentLiveLocation.id] = new Date();
-								
-				setTimeout(() => {
-					scopeLiveLocation[currentLiveLocation.id] = true;
-				}, minToMs(2));
-			}
-		}
 	}	
 
-	handler(client, data) {
-		const prettyNumber = data.from.split('@')[0];
+	handler(client, data) {		
+		const { from, body } = data;
+		const number = from;
+		const prettyNumber = number.split('@')[0];
+		var { leader, region } = this.getLeader(prettyNumber);
 
 		console.log(`${ENERGY_LINK(this.instance)} handler() - receiving message from ${prettyNumber}`);
 
-		var logObject = new Log(this.instance, this.getLeader(prettyNumber).leader, prettyNumber);
+		var logObject = new Log(this.instance, this.getLeader(prettyNumber).leader, prettyNumber);		
 
-		/*var liveLocationNumbers = Object.keys(scopeLiveLocation);
-
-		liveLocationNumbers.forEach(number => {
-			if (!scopeLiveLocationPromise[number]) {
-				console.log(`\t${ENERGY_LINK(this.instance)} Restoring Live Location from ${number}`);
-				scopeLiveLocationPromise[number] = client.onLiveLocation(number, this.liveLocationCallback(this.instance));						
-				scopeLiveLocation[number] = true;
-				setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
-				
-				var randomNumber = Math.random();
-				randomNumber = randomNumber * 1000 * 60;
-				randomNumber = Math.floor(randomNumber);
-
-				setTimeout(
-					function () {
-						setInterval( 
-							function(){ 
-								client.forceUpdateLiveLocation(number) 
-							}, 
-						minToMs(5))
-					},
-					randomNumber
-				);
-				
-			}
-		});*/
-
-		if (this.getLeader(prettyNumber).leader) {
-			if(data.shareDuration && false){
-				console.log(`\t${ENERGY_LINK(this.instance)} Receiving a Live Location object from ${data.from}...`);
-
-				if (!scopeLiveLocationPromise[data.from]) {
-					scopeLiveLocation[data.from] = true;				
-					setActualScope(this.instance, scopeInst, scopeContact, scopeLoc, scopeLiveLocation);
-
-					scopeLiveLocationPromise[data.from] = client.onLiveLocation(data.from, this.liveLocationCallback(this.instance));						
-
-					setInterval( 
-						function(){ 
-							client.forceUpdateLiveLocation(data.from);
-						}, 
-					minToMs(5));	
-				} else {
-					console.log(`\t\t${ENERGY_LINK(this.instance)} Need to restore Live Location of ${data.from}`);
-					scopeLiveLocation[data.from] = false;
-				}
-			}
-
-			var { leader, region } = this.getLeader(prettyNumber);
-
-			const { body } = data;
-			const number = data.from;
-
-			if (data.type === 'vcard') {
-				const vcard = data.body;
-				const contactNumber = vcard.match(/([0-9]{12,13})/g);
-				console.log(this.instance,contactNumber[0]);
-
-				this.escopo.scopeContact[number] = { number: contactNumber[0], next: 'region' };
-				this.escopo.setActualScope();
-
-				var replyMsg = Constants.VINCULO_NUMERO_REGIONAL;
-				var regions = Object.keys(mapLeaderElectrician);
-				replyMsg += stringifyArray(regions);
-				client.sendText(number, replyMsg);
-			}
-			else if (data.lat && data.lng && !data.shareDuration) {
+		if (leader) {
+			console.log('from', number);
+			
+			if (data.lat && data.lng && !data.shareDuration) {
 				console.log(this.instance, data.lat, data.lng);
 
 				this.escopo.scopeLoc[number] = {lat: data.lat, lng: data.lng};
@@ -197,21 +117,13 @@ class EnergyLink {
 				
 				this.escopo.setActualScope();
 			}
-			else if (data.mimetype) {
-				console.log(this.instance, sizeof(data))
-
-				if (region != 'Indica' && region != 'Elcca') {
-					console.log(number);					
-					this.image(client, data);					
-				}
-			}
 			else if (this.escopo.scopeLoc[number]) {
 				const loc = +body;
 
 				var { lat, lng } = this.escopo.scopeLoc[number];
 				
 				if (loc === 1) {
-					var url = `http://localhost:${this.searchPort}/loc`;
+					var url = `${backend_url}:${this.searchPort}/${rotaLocalizacao}`;
 					client.simulateTyping(number, true);
 					client.sendText(number, Constants.BUSCANDO_1000KWH_1000M);
 
@@ -220,189 +132,31 @@ class EnergyLink {
 				}
 
 				if (loc === 2) {
-					var url = `http://localhost:${this.dbCobranca}/loc`;
+					var url = `${backend_url}:${this.dbCobranca}/${rotaLocalizacao}`;
 					client.simulateTyping(number, true);
 					client.sendText(number, Constants.BUSCANDO_APTO_100M);
 
 					this.getNear(client, number, url, lat, lng, this.searchPort);
 					log(region, leader, prettyNumber, 'location-cobranca', '');
-				}
-
-				if (loc === 3 && false) {
-					var url = 'http://localhost:7701/loc';
-					client.sendText(number, `Buscando defeitos do PANOP em um raio de 3km`);
-
-					axios.post(url, { lat, lng }).then(response => {
-						var objs = response.data;
-			
-						client.sendText(number, `*${objs.length}* defeitos encontrados`);
-
-						objs.forEach(obj => {
-							var replyMsg = `*Equipamento:* ${obj.equipamento}\n` +
-							`*Alimentador (SE):* ${obj.alimentador} (${obj.subestacao})\n` +
-							`*Tipo de Placa:* ${obj.tipoPlaca} (${obj.descricaoPlaca})\n` +
-							`*Criticidade:* ${obj.criticidade}\n` +
-							`*Responsável Atual:* ${obj.responsavel}\n`+
-							`*Data de Inserção da Placa:* ${obj.dataInsercaoPlaca} (${obj.quantidadeDias} dias)\n` +
-							`*Endereço:* ${obj.endereco}\n\n` +
-							`*Observação:* ${obj.observacao}`;
-
-							client.sendText(number, replyMsg);
-							client.sendLocation(number, obj.lat, obj.lng, obj.equipamento);							
-						});			
-					}).catch(
-						err => {
-							client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
-							client.simulateTyping(number, true);
-						}
-					);
-
-					log(region, leader, prettyNumber, 'panop', '');
-				}
+				}				
 
 				this.escopo.scopeLoc[number] = false;
 			}
-			else if (this.escopo.scopeContact[number]) {
-				if (this.escopo.scopeContact[number].next === 'region') {
-					const regions = Object.keys(mapLeaderElectrician);
-					const regionNumber = +body;
-
-					var consistent = false;
-
-					if (Number.isInteger(regionNumber) && (regionNumber >= 1 && regionNumber <= regions.length)) {
-						var contactRegion = regions[regionNumber - 1];
-						consistent = true;
-					}
-					else if (typeof body === 'string') {
-						var contactRegion = body.replace(" ", "");;
-						consistent = true;
-					}
-
-					if (consistent) {
-						this.escopo.scopeContact[number] = { ...this.escopo.scopeContact[number], region: contactRegion };
-						this.escopo.scopeContact[number].next = 'leader';
-												
-						this.escopo.setActualScope();
-
-						if (mapLeaderElectrician[contactRegion]) {							
-							var replyMsg = VINCULAR_LIDER_REGIONAL(contactRegion);
-
-							const leaders = Object.keys(mapLeaderElectrician[contactRegion]);
-
-							replyMsg += stringifyArray(leaders);
-						}
-						else {
-							var replyMsg = NOME_LIDER_NOVA_REGIONAL(contactRegion);
-						}
-
-						client.sendText(number, replyMsg);
-					}
-				}
-				else if (this.escopo.scopeContact[number].next === 'leader') {
-					const leaders = mapLeaderElectrician[this.escopo.scopeContact[number].region] ? Object.keys(mapLeaderElectrician[this.escopo.scopeContact[number].region]) : [];
-
-					const leaderNumber = +body;
-
-					var consistent = false;
-
-					if (Number.isInteger(leaderNumber) && (leaderNumber >= 1 && leaderNumber <= leaders.length)) {
-						var contactLeader = leaders[leaderNumber - 1];
-						consistent = true;
-					}
-					else if (typeof body === 'string') {
-						var contactLeader = body.replace(" ", "");
-						consistent = true;
-					}
-
-					if (consistent) {
-						this.escopo.scopeContact[number] = { leader: contactLeader, ...this.escopo.scopeContact[number] };						
-
-						var url = `http://localhost:${this.dbCadastroNumero}/`;
-
-						const contactRegion = this.escopo.scopeContact[number]['region'];
-						const contactNumber = this.escopo.scopeContact[number]['number'];
-
-						console.log(this.instance, contactRegion, contactLeader, contactNumber);
-
-						try {
-							axios.post(url, { region: contactRegion, leader: contactLeader, number: contactNumber }).then(response => {
-								var obj = response.data;
-		
-								if (obj.code === 200) {
-									client.sendText(number, Constants.NUMERO_ADICIONADO);
-									getMapLeaderElectrician(dbPort);
-								}
-								if (obj.code === 400) {
-									client.sendText(number, Constants.NUMERO_JA_CADASTRADO);
-								}
-							}).catch(
-								err => {
-									client.sendText(number, Constants.TEMPO_DE_RESPOSTA_EXCEDIDO);
-								}
-							);
-						}
-						catch (erro) {
-							console.log(erro);
-						}						
-
-						this.escopo.scopeContact[number] = false;
-						this.escopo.setActualScope();
-					}
-				}
-			}
 			else {
+				let comandoEncontrado = false;
 				this.container.loopDeComandos(data).forEach(
 					comando => {
+						comandoEncontrado = true;
 						comando.setLogObject(logObject);
-						comando.executar(client, number, data, this.clienteService);
+						comando.executar(client, number, data, this.clienteService, this.escopo, {leader, region}, mapLeaderElectrician);
 						body = '';
 					}
 				);
 
-				switch (true) {					
-					case body.toUpperCase().startsWith('@NS '):
-						if (region != 'Indica' && region != 'Elcca') {
-							var ns = getArg(body);
-							this.escopo.scopeInst[number] = ns;
-
-							this.escopo.setActualScope();
-
-							var replyMsg = Constants.SALVAR_ARQUIVOS_NS + ns;
-							client.sendText(number, replyMsg);
-
-							log(region, leader, prettyNumber, 'ns', ns);
-							console.log(this.instance, '@ns', ns);
-						}
-						break;
-					case body.toUpperCase().startsWith('@NUM '):
-						var numberToAdd = getArg(body);
-						console.log(numberToAdd);
-
-						var command = body.toLowerCase();
-						command = command.split('@')[1];
-						command = command.split(" ")[0];
-
-						log(region, leader, prettyNumber, command, numberToAdd);
-
-						console.log(command, numberToAdd);
-
-						this.escopo.scopeContact[number] = { number: numberToAdd, next: 'region' };
-						this.escopo.setActualScope();
-
-						var replyMsg = Constants.VINCULO_NUMERO_REGIONAL;
-						var regions = Object.keys(mapLeaderElectrician);
-
-						replyMsg += stringifyArray(regions);
-						client.sendText(number, replyMsg);
-
-						break;
-					case body.startsWith('@'):
-						var replyMsg = Constants.COMANDO_NAO_ENCONTRADO;
-						client.sendText(number, replyMsg);
-						break;
-					default:
-						break;
-				}
+				if (!comandoEncontrado && body.startsWith('@')) {
+					var replyMsg = Constants.COMANDO_NAO_ENCONTRADO;
+					client.sendText(number, replyMsg);
+				}				
 			}
 		}
 	}
@@ -421,7 +175,7 @@ class EnergyLink {
 		}
 	}
 
-	async getNear(client, number, url, lat, lng) {		
+	async getNear(client, number, url, lat, lng) {
 		axios.post(url, { lat, lng, dist: 0.05, port: this.searchPort }).then(response => {
 			console.log(response.data, lat, lng);
 			var objs = response.data;
@@ -444,57 +198,6 @@ class EnergyLink {
 			}
 		);
 	}
-
-	async saveImage(client, message, filename) {
-		const helpersDirectory = path.join(__dirname,'helpers');
-		const preCompute = cp.fork(path.join(helpersDirectory,'decryptMedia.js'));
-		var mimetype = message.mimetype;
-
-		preCompute.send(message);
-
-		preCompute.on('message', (mediaData) => {
-			const compute = cp.fork(path.join(helpersDirectory,'saveImage.js'));
-	
-			compute.send({filename, mediaData, mimetype});
-	
-			compute.on('message', (response) => {
-				var obj = response;
-	
-				if (obj.code === 200) {
-					client.reply(message.from, obj.msg, message.id);												
-				}					
-				compute.kill('SIGKILL');
-			});
-	
-			preCompute.kill('SIGKILL');
-		});
-
-		return true;
-	}
-
-	async image(client, message) {
-		if (message.mimetype) {
-			var number = message.chatId.split('@')[0];
-			var leader = this.getLeader(number).leader;
-			var region = this.getLeader(number).region;
-			var actualScope = this.escopo.scopeInst[message.from] ? this.escopo.scopeInst[message.from] : "default";
-
-			var directorySender = path.join(Constants.DIRETORIO_MEDIA,region,leader,number,actualScope);
-
-			if (!fs.existsSync(directorySender)) {
-				try {
-					fs.mkdir(directorySender, { recursive: true }, err => { });
-				}
-				catch (e) {
-					console.log(this.instance, "deu erro", e);
-				}
-			}
-
-			const filename = path.join(directorySender,`${makeid(10)}.${mime.extension(message.mimetype)}`);
-			this.saveImage(client, message, filename);
-		}
-		return true;
-	}	
 }
 
 module.exports = EnergyLink;
