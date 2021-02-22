@@ -27,14 +27,20 @@ const Constants = {
         '1 - Clientes faturando até 1000kWh em um raio de 1000 metros\n'+
         '2 - Clientes aptos a corte em um raio de 100 metros.\n\n'+
         'Digite o número referente à opção desejada',
-    TIPO_BUSCA_LOC2: '*Tipos de buscas disponíveis:*\n'+
+    /*TIPO_BUSCA_LOC2: '*Tipos de buscas disponíveis:*\n'+
         '1 - Clientes faturando até 100kWh em um raio de 50 metros\n'+
         '2 - Clientes aptos a corte em um raio de 100 metros.\n'+
         '3 - Defeitos do PANOP em um raio de 3km.\n\n' +
-        'Digite o número referente à opção desejada',
+        'Digite o número referente à opção desejada',*/
     ERRO_ACONTECEU: 'Algum erro aconteceu, tente novamente mais tarde!',
     ROTEIRO_NAO_ENCONTRADO: '*Roteiro de Leitura Não Encontrado*',
     DIRETORIO_MEDIA: '/home/tomas/rendoc/src/cdn/img/',
+    MEDIDORES_ANTERIORES: 'Medidores Anteriores:',
+    MEDIDORES_POSTERIORES: 'Medidores Posteriores',
+    SCOPE_CREATED: '[Energy Link] Scope Object Created At',
+    DEFAULT: 'default',
+    MESSAGE: 'message',
+    SIGKILL: 'SIGKILL'
 }
 
 module.exports = Constants;

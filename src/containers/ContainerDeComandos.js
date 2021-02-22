@@ -16,7 +16,9 @@ class ContainerDeComandos {
     }
 
     loopDeComandos (data) {
-        var comandosValidos = this.comandos.filter(comando => comando.checar(data));
+        var comandosValidos = this.comandos.filter(comando => {
+            return comando.checar(data)
+        });
         return comandosValidos;
     }
 }

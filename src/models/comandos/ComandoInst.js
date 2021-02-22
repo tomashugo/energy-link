@@ -1,9 +1,11 @@
+// Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
+
 const Comando = require('./Comando');
-const { retornoDaApi } = require('../helpers');
+const { retornoDaApi } = require('../../helpers');
 
 class ComandoInst extends Comando {
     constructor () {
-        super('@inst', 1, null);
+        super('@inst');
         this.funcaoExecutar = this.comandoInst;
     }
 
