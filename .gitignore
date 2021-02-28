@@ -1,2 +1,4 @@
 node_modules/
 session.data.json
+session.data.old.json
+logs/
