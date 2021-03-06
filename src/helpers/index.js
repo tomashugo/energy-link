@@ -1,7 +1,6 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 
 fs = require('fs');
-const axios = require('axios').default;
 const config = require('config');
 
 const LOG_ARCHIVE = config.get('system.log_archive');
@@ -88,38 +87,6 @@ function minToMs (min) {
     return Number(min)*60*1000;
 }
 
-async function getMapLeaderElectrician(dbPort) {
-    var mapLeaderElectrician = {
-	
-    };
-
-	var url = 'http://localhost:' + dbPort + '/';
-
-	return axios.get(url, {
-		'maxBodyLength': Infinity,
-		'maxContentLength': Infinity,
-	}).then(response => {
-		var obj = response.data;
-
-		obj.forEach((element) => {
-			const region = element.region;
-			const leader = element.leader;
-			const number = element.number;
-
-			if (!mapLeaderElectrician[region]) {
-				mapLeaderElectrician[region] = {};
-			}
-
-			if (!mapLeaderElectrician[region][leader])
-				mapLeaderElectrician[region][leader] = [];
-
-			mapLeaderElectrician[region][leader].push(number);
-		});
-
-        return mapLeaderElectrician;
-	});   
-}
-
 module.exports = {
     getArg,
     stringifyArray,
@@ -129,6 +96,5 @@ module.exports = {
     unBufferIt,
     retornoDaApi,
     getDistanceFromLatLonInKm,
-    minToMs,
-    getMapLeaderElectrician
+    minToMs
 };

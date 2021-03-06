@@ -13,7 +13,7 @@ class Comando {
         const command = this.seletor.substring(1);
         const argument = arguments[2].body.split(" ")[1];
 
-        this.logObject.save(command, argument);        
+        this.logObject.save(command, argument);
         this.funcaoExecutar(...arguments);
     }
 
