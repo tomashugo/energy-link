@@ -2,17 +2,21 @@
 const wa = require('@open-wa/wa-automate');
 const EnergyLink = require('./src/EnergyLink');
 const { AutoRefreshDatabaseModel } = require('./db');
- 
-wa.create().then(client => start(client));
+
+wa.create().then(client => {  
+    start(client);  
+});
  
 function start(client) {
   var arguments = process.argv;
   
-  obj = {
+  const obj = {
     Arquivo: require.main.filename,
     Pid: process.pid,
-    Instance: arguments[2],
-    Port: arguments[3]
+    //Instance: arguments[2],
+    //Port: arguments[3]
+    Instance: 'Dev',
+    Port: 7791
   };
    
   const model = new AutoRefreshDatabaseModel(obj); 

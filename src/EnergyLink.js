@@ -5,7 +5,6 @@ var schedule 	= require('node-schedule');
 const config 	= require('config');
 
 // funções e constantes helpers
-const { getMapLeaderElectrician } 	= require('./helpers');
 const { ENERGY_LINK } 				= require('./helpers/constantFunctions');
 const Constants 					= require('./helpers/constants');
 
@@ -30,19 +29,10 @@ const ComandoAptoCorte 		= require('./models/comandos/ComandoAptoCorte');
 const ComandoMedia			= require('./models/comandos/ComandoMedia');
 const ComandoNum			= require('./models/comandos/ComandoNum');
 const ComandoLocalizacao	= require('./models/comandos/ComandoLocalizacao');
+const PermissionService 	= require('./services/PermissionService');
 
 // configs
 const dbPort 			= config.get('system.dbPort');
-
-getMapLeaderElectrician(dbPort).then(retorno => {
-	mapLeaderElectrician = retorno;
-});
-
-schedule.scheduleJob('*/5 * * * *', function () {
-	getMapLeaderElectrician(dbPort).then(retorno => {
-		mapLeaderElectrician = retorno;
-	});
-});
 
 class EnergyLink {
 	constructor (instance, searchPort, client) {
@@ -50,6 +40,11 @@ class EnergyLink {
 
 		this.clienteService 	= new ClienteService(searchPort);
 		this.mediaService		= new MediaService(this.escopo);
+		this.permissionService 	= new PermissionService(dbPort);
+
+		schedule.scheduleJob('*/5 * * * *', function (permissionService) {
+			permissionService.getMapLeaderElectrician();
+		}.bind(null, this.permissionService));
 		
 		this.dbCobranca 		= config.get('system.dbCobranca');
 		this.dbCadastroNumero 	= config.get('system.dbCadastroNumero');
@@ -71,41 +66,25 @@ class EnergyLink {
 		this.searchPort = searchPort;
 		this.client = client;
 		this.escopo.getActualScope();
-	}
-
-	getLeader(number) {
-		var leader = null;
-		var region = null;
-
-		for (var [key, value] of Object.entries(mapLeaderElectrician)) {
-			for (var [subKey, subValue] of Object.entries(value)) {
-				if (subValue.includes(number)) {
-					leader = subKey;
-					region = key;
-				}
-			}
-		}
-
-		return { leader, region };
 	}	
 
 	handler(client, data) {		
 		const { from, body } = data;
 		const number = from;
 		const prettyNumber = number.split('@')[0];
-		var { leader, region } = this.getLeader(prettyNumber);
+
+		var { leader, region } = this.permissionService.getLeader(prettyNumber);
 
 		console.log(`${ENERGY_LINK(this.instance)} handler() - receiving message from ${prettyNumber}`);
-
-		var logObject = new Log(this.instance, this.getLeader(prettyNumber).leader, prettyNumber);
-
+		
 		if (leader) {			
+			const logObject = new Log(this.instance, this.permissionService.getLeader(prettyNumber).leader, prettyNumber);
 			let comandoEncontrado = false;
 			this.container.loopDeComandos(data).forEach(
 				comando => {
 					comandoEncontrado = true;
 					comando.setLogObject(logObject);
-					comando.executar(client, number, data, this.clienteService, this.escopo, {leader, region}, mapLeaderElectrician);
+					comando.executar(client, number, data, this.clienteService, this.escopo, {leader, region}, this.permissionService.mapLeaderElectrician);
 					body = '';
 				}
 			);
