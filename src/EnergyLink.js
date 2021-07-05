@@ -26,7 +26,7 @@ const ComandoInst 			= require('./models/comandos/ComandoInst');
 const ComandoMed 			= require('./models/comandos/ComandoMed');
 const ComandoViz 			= require('./models/comandos/ComandoViz');
 const ComandoAptoCorte 		= require('./models/comandos/ComandoAptoCorte');
-const ComandoMedia			= require('./models/comandos/ComandoMedia');
+//const ComandoMedia			= require('./models/comandos/ComandoMedia');
 const ComandoNum			= require('./models/comandos/ComandoNum');
 const ComandoLocalizacao	= require('./models/comandos/ComandoLocalizacao');
 const PermissionService 	= require('./services/PermissionService');
@@ -54,13 +54,14 @@ class EnergyLink {
 		const inst 			= new ComandoInst();
 		const med 			= new ComandoMed();
 		const viz 			= new ComandoViz();
-		const media			= new ComandoMedia();
+		//const media			= new ComandoMedia();
 		const aptoCorte 	= new ComandoAptoCorte(searchPort);
 		const num			= new ComandoNum();
 		const localizacao	= new ComandoLocalizacao(searchPort);
 
 		this.container 	= new ContainerDeComandos();
-		this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte, media, num, localizacao]);
+		//this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte, media, num, localizacao]);
+		this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte, num, localizacao]);
 
 		this.instance = instance;
 		this.searchPort = searchPort;
@@ -84,8 +85,7 @@ class EnergyLink {
 				comando => {
 					comandoEncontrado = true;
 					comando.setLogObject(logObject);
-					comando.executar(client, number, data, this.clienteService, this.escopo, {leader, region}, this.permissionService.mapLeaderElectrician);
-					body = '';
+					comando.executar(client, number, data, this.clienteService, this.escopo, {leader, region}, this.permissionService.mapLeaderElectrician);					
 				}
 			);
 
