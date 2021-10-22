@@ -3,6 +3,16 @@ const wa = require('@open-wa/wa-automate');
 const config = require('config');
 const EnergyLink = require('./src/EnergyLink');
 const { AutoRefreshDatabaseModel } = require('./db');
+const  { ev } = require('@open-wa/wa-automate');
+const fs = require('fs');
+
+ev.on('qr.**', async qrcode => {
+  const imageBuffer = Buffer.from(
+    qrcode.replace('data:image/png;base64,', ''),
+    'base64'
+  );
+  fs.writeFileSync('qr_code.png', imageBuffer);
+});
 
 wa.create().then(client => {  
     start(client);  
