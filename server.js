@@ -1,5 +1,6 @@
 // Copyright (C) 2020 - Tomás Hugo Almeida - Todos os direitos reservados
 const wa = require('@open-wa/wa-automate');
+const config = require('config');
 const EnergyLink = require('./src/EnergyLink');
 const { AutoRefreshDatabaseModel } = require('./db');
 
@@ -13,10 +14,8 @@ function start(client) {
   const obj = {
     Arquivo: require.main.filename,
     Pid: process.pid,
-    //Instance: arguments[2],
-    //Port: arguments[3]
-    Instance: 'Mt',
-    Port: 7791
+    Instance: config.get('system.instance'),
+    Port: config.get('system.port')
   };
    
   const model = new AutoRefreshDatabaseModel(obj); 
