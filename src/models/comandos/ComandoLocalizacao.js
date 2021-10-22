@@ -14,6 +14,7 @@ const { INST_ENCONTRADAS } 	= require('../../helpers/constantFunctions');
 // configs
 const backend_url 		= config.get('backend.url');
 const rotaLocalizacao 	= config.get('backend.rotaLocalizacao');
+const systemInstance    = config.get('system.instance');
 
 class ComandoLocalizacao extends Comando {
     constructor (searchPort) {
@@ -28,12 +29,15 @@ class ComandoLocalizacao extends Comando {
 
         console.log('comandoLocalizacao');
 
+        const mensagemBuscando = systemInstance === 'Dev' || systemInstance === 'Mt' ? Constants.BUSCANDO_1000KWH_1000M : Constants.BUSCANDO_100KWH_50M;
+        const mensagemTipoBusca = systemInstance === 'Dev' || systemInstance === 'Mt' ? Constants.TIPO_BUSCA_LOC : Constants.TIPO_BUSCA_LOC2;
+
         if (data.lat && data.lng && !data.shareDuration) {
             console.log(this.instance, data.lat, data.lng);
 
             escopo.scopeLoc[number] = {lat: data.lat, lng: data.lng};
 
-            var replyMsg = Constants.TIPO_BUSCA_LOC;            
+            var replyMsg = mensagemTipoBusca;            
             client.sendText(number, replyMsg);					
             
             escopo.setActualScope();
@@ -49,7 +53,7 @@ class ComandoLocalizacao extends Comando {
             if (loc === 1) {
                 var url = `${backend_url}:${this.searchPort}/${rotaLocalizacao}`;
                 client.simulateTyping(number, true);
-                client.sendText(number, Constants.BUSCANDO_1000KWH_1000M); 
+                client.sendText(number, mensagemBuscando); 
 
                 this.getNear(client, number, url, lat, lng, this.searchPort);
                 log(region, leader, prettyNumber, 'location', '');

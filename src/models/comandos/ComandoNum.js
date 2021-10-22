@@ -11,6 +11,8 @@ const { NOME_LIDER_NOVA_REGIONAL, VINCULAR_LIDER_REGIONAL } 	= require('../../he
 
 const backend_url = config.get('backend.url');
 const dbCadastroNumero = config.get('system.dbCadastroNumero');
+const numerosPermitidosCadastro = config.get('system.numerosPermitidosCadastro');
+
 
 class ComandoNum extends Comando {
     constructor () {
@@ -145,6 +147,9 @@ class ComandoNum extends Comando {
 
     checar (data) {
         var comandoRecebido = data.body.split(' ')[0];
+        
+        if (!numerosPermitidosCadastro.includes(data.from.split('@')[0])) return false;
+
         return comandoRecebido.toUpperCase().startsWith(this.seletor.toUpperCase()) || this.continue || data.type === 'vcard';
     }
 }

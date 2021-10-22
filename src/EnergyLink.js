@@ -59,13 +59,11 @@ class EnergyLink {
     const inst = new ComandoInst();
     const med = new ComandoMed();
     const viz = new ComandoViz();
-    //const media			= new ComandoMedia();
     const aptoCorte = new ComandoAptoCorte(searchPort);
     const num = new ComandoNum();
     const localizacao = new ComandoLocalizacao(searchPort);
 
     this.container = new ContainerDeComandos();
-    //this.container.adicionarComando([ajuda, ping, inst, med, viz, aptoCorte, media, num, localizacao]);
     this.container.adicionarComando([
       ajuda,
       ping,
@@ -85,9 +83,9 @@ class EnergyLink {
   }
 
   handler(client, data) {
-    const { from, body } = data;
+    let { from, body } = data;
     const number = from;
-    const prettyNumber = number.split('@')[0];
+    const prettyNumber = from.split('@')[0];
 
     var { leader, region } = this.permissionService.getLeader(prettyNumber);
 

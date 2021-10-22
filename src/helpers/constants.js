@@ -21,17 +21,13 @@ const Constants = {
         '*@ns nota-de-serviço* Informa de qual Nota de Serviço são as fotos a serem enviadas em seguida.\n' +
         '*@inst instalação* Envia as informações da instalação informada.\n' +
         '*@med medidor* Envia as informações da instalação onde o medidor informado está instalado.\n'+
-        '*@viz medidor* Busca informações dos medidores vizinhos ao medidor informado.\n' + 
-        '*@aptocorte instalação* Informa se a instalação informada está apta a ser cortada',
+        '*@zna zona* Busca informações de apuração de perdas da zona informada.\n',
     TIPO_BUSCA_LOC: '*Tipos de buscas disponíveis:*\n'+
         '1 - Clientes faturando até 1000kWh em um raio de 1000 metros\n'+
-        '2 - Clientes aptos a corte em um raio de 100 metros.\n\n'+
         'Digite o número referente à opção desejada',
-    /*TIPO_BUSCA_LOC2: '*Tipos de buscas disponíveis:*\n'+
+    TIPO_BUSCA_LOC2: '*Tipos de buscas disponíveis:*\n'+
         '1 - Clientes faturando até 100kWh em um raio de 50 metros\n'+
-        '2 - Clientes aptos a corte em um raio de 100 metros.\n'+
-        '3 - Defeitos do PANOP em um raio de 3km.\n\n' +
-        'Digite o número referente à opção desejada',*/
+        'Digite o número referente à opção desejada',
     ERRO_ACONTECEU: 'Algum erro aconteceu, tente novamente mais tarde!',
     ROTEIRO_NAO_ENCONTRADO: '*Roteiro de Leitura Não Encontrado*',
     DIRETORIO_MEDIA: '/home/tomas/rendoc/src/cdn/img/',

@@ -2,6 +2,7 @@ node_modules/
 session.data.json
 session.data.old.json
 logs/
+config/default.json
 
 # managed by open-wa
 **.data.json
